@@ -56,41 +56,49 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [push],
   )
 
+  const toneColors: Record<ToastTone, { bg: string; icon: string; text: string }> = {
+    success: { bg: 'bg-success/10 dark:bg-success/20', icon: 'text-success dark:text-success', text: 'text-success dark:text-success' },
+    error: { bg: 'bg-error/10 dark:bg-error/20', icon: 'text-error dark:text-error', text: 'text-error dark:text-error' },
+    warning: { bg: 'bg-warning/10 dark:bg-warning/20', icon: 'text-warning dark:text-warning', text: 'text-warning dark:text-warning' },
+    info: { bg: 'bg-blue-500/10 dark:bg-blue-500/20', icon: 'text-blue-400 dark:text-blue-400', text: 'text-blue-400 dark:text-blue-400' },
+  }
+
   return (
     <ToastContext.Provider value={value}>
       {children}
       <div
-        className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-2 p-4 sm:bottom-auto sm:top-4 sm:items-end"
+        className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-3 p-6 sm:bottom-auto sm:top-6 sm:items-end"
         role="status"
         aria-live="polite"
       >
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className="pointer-events-auto w-full max-w-sm rounded-lg border border-border-base bg-surface-raised p-3 shadow-popover"
-          >
-            <div className="flex gap-2.5">
-              <span className="mt-0.5 shrink-0">
-                {t.tone === 'success' && <CheckCircle2 className="size-4 text-brand-600" aria-hidden />}
-                {t.tone === 'error' && <AlertTriangle className="size-4 text-red-600" aria-hidden />}
-                {t.tone === 'warning' && <AlertTriangle className="size-4 text-amber-600" aria-hidden />}
-                {t.tone === 'info' && <Info className="size-4 text-sky-600" aria-hidden />}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-text-primary">{t.title}</p>
-                {t.description && <p className="mt-0.5 text-xs text-text-secondary">{t.description}</p>}
+        {toasts.map((t) => {
+          const c = toneColors[t.tone]
+          const Icon = t.tone === 'success' ? CheckCircle2 : t.tone === 'error' ? AlertTriangle : t.tone === 'warning' ? AlertTriangle : Info
+          return (
+            <div
+              key={t.id}
+              className={`pointer-events-auto w-full max-w-sm rounded-lg border border-border-base bg-surface-raised p-4 shadow-lg ${c.bg} transition-all duration-300`}
+            >
+              <div className="flex gap-3">
+                <span className="mt-0.5 shrink-0">
+                  <Icon className={`size-4 shrink-0 ${c.icon}`} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-sm font-semibold ${c.text}`}>{t.title}</p>
+                  {t.description && <p className="mt-0.5 text-xs text-text-secondary">{t.description}</p>}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => remove(t.id)}
+                  aria-label="Dismiss notification"
+                  className="shrink-0 rounded-lg p-1 text-text-muted hover:bg-surface-raised hover:text-text-primary transition-colors"
+                >
+                  <X className="size-3.5" aria-hidden />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => remove(t.id)}
-                aria-label="Dismiss notification"
-                className="shrink-0 rounded p-0.5 text-text-muted hover:text-text-primary"
-              >
-                <X className="size-3.5" aria-hidden />
-              </button>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </ToastContext.Provider>
   )

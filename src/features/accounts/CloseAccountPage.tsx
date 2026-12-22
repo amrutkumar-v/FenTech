@@ -96,7 +96,7 @@ export default function CloseAccountPage() {
         <Card>
           <CardBody>
             <div className="flex items-start gap-2">
-              <CheckCircle2 className="mt-0.5 size-5 text-brand-600" aria-hidden />
+              <CheckCircle2 className="mt-0.5 size-5 text-violet-600" aria-hidden />
               <div>
                 <p className="text-sm font-semibold text-text-primary">All recorded dues are settled</p>
                 <p className="mt-1 text-xs text-text-secondary">

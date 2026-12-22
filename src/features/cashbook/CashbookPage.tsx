@@ -177,7 +177,7 @@ export default function CashbookPage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded px-3 py-1.5 text-xs font-medium ${tab === t.id ? 'bg-brand-700 text-white' : 'text-text-secondary hover:bg-ink-100 dark:hover:bg-ink-800'}`}
+            className={`rounded px-3 py-1.5 text-xs font-medium ${tab === t.id ? 'bg-violet-600 text-white' : 'text-text-secondary hover:bg-surface-raised'}`}
           >
             {t.label}
           </button>
@@ -222,7 +222,7 @@ export default function CashbookPage() {
                     <div className="mt-3 border-t border-border-base pt-3">
                       <AmountLine label="Actual cash counted" value={cashbook.actualCountedCash ?? '0'} />
                       {cashbook.difference !== null ? (
-                        <div className={`mt-1 rounded-md px-3 py-2 text-sm ${d(cashbook.difference).isZero() ? 'bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-100' : 'bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-100'}`}>
+                        <div className={`mt-1 rounded-md px-3 py-2 text-sm ${d(cashbook.difference).isZero() ? 'bg-violet-50 text-violet-900 dark:bg-violet-950 dark:text-violet-100' : 'bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-100'}`}>
                           <div className="flex justify-between">
                             <span>Difference</span>
                             <span className="num font-semibold"><Amount value={cashbook.difference} signed strong /></span>

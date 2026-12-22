@@ -56,7 +56,7 @@ export function PhotoInput({
           onClick={() => inputRef.current?.click()}
           className={`flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed
             ${error ? 'border-red-400' : 'border-border-strong'} bg-surface-sunken text-text-muted
-            hover:border-brand-500 hover:text-brand-600 disabled:opacity-60`}
+            hover:border-violet-500 hover:text-violet-600 disabled:opacity-60`}
           aria-label={preview ? `Change ${label}` : `Add ${label}`}
         >
           {preview ? (

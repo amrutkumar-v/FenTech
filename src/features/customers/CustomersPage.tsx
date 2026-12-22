@@ -84,12 +84,12 @@ export default function CustomersPage() {
               <li key={c.id}>
                 <Link
                   to={`/customers/${c.id}`}
-                  className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-ink-50/70 dark:hover:bg-ink-900/40"
+                  className="flex items-center gap-3 px-4 py-3 transition-colors hover-surface"
                 >
                   {c.photo?.url ? (
                     <img src={c.photo.url} alt="" className="size-10 shrink-0 rounded-full object-cover" />
                   ) : (
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-semibold text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-violet-50 text-sm font-semibold text-violet-800 dark:bg-violet-950 dark:text-violet-200">
                       {c.name.replace(/^Demo — /, '').charAt(0).toUpperCase()}
                     </span>
                   )}

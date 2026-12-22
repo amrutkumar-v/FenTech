@@ -122,7 +122,7 @@ export default function CustomerProfilePage() {
               <li key={a.id}>
                 <Link
                   to={`/accounts/${a.id}`}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-ink-50/70 dark:hover:bg-ink-900/40"
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover-surface"
                 >
                   <div>
                     <p className="text-sm font-medium text-text-primary">
@@ -234,7 +234,7 @@ export default function CustomerProfilePage() {
                     {col.photos.length > 0 && (
                       <div className="mt-2 flex gap-2">
                         {col.photos.map((p) => (
-                          <span key={p.id} className="inline-flex items-center rounded bg-ink-100 px-1.5 py-0.5 text-[10px] text-text-muted dark:bg-ink-800">
+                          <span key={p.id} className="inline-flex items-center rounded bg-surface-raised px-1.5 py-0.5 text-[10px] text-text-muted dark:bg-surface-elevated">
                             📷 {p.fileName}
                           </span>
                         ))}

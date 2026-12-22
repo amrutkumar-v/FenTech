@@ -68,7 +68,7 @@ export default function CollectionsPage() {
                 type="button"
                 onClick={() => setView(v.id)}
                 aria-pressed={view === v.id}
-                className={`rounded px-2.5 py-1 text-xs font-medium ${view === v.id ? 'bg-brand-700 text-white' : 'text-text-secondary hover:bg-ink-100 dark:hover:bg-ink-800'}`}
+                className={`rounded px-2.5 py-1 text-xs font-medium ${view === v.id ? 'bg-violet-600 text-white' : 'text-text-secondary hover:bg-surface-raised'}`}
               >
                 {v.label}
               </button>
@@ -147,7 +147,7 @@ export default function CollectionsPage() {
                           icon={<CheckCircle2 className="size-3.5" aria-hidden />}
                           aria-label={item.followUpDone ? 'Reopen follow-up' : 'Mark follow-up complete'}
                           title={item.followUpDone ? 'Follow-up done — reopen?' : 'Mark follow-up complete'}
-                          className={item.followUpDone ? 'text-brand-600' : ''}
+                          className={item.followUpDone ? 'text-violet-600' : ''}
                           onClick={() => void toggleFollowUp(item)}
                         />
                       </div>

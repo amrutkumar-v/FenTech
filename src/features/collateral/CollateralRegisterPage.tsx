@@ -81,7 +81,7 @@ export default function CollateralRegisterPage() {
                 type="button"
                 onClick={() => setStatusFilter(s)}
                 aria-pressed={statusFilter === s}
-                className={`rounded px-2.5 py-1 text-xs font-medium capitalize ${statusFilter === s ? 'bg-brand-700 text-white' : 'text-text-secondary hover:bg-ink-100 dark:hover:bg-ink-800'}`}
+                className={`rounded px-2.5 py-1 text-xs font-medium capitalize ${statusFilter === s ? 'bg-violet-600 text-white' : 'text-text-secondary hover:bg-surface-raised dark:hover:bg-surface-elevated'}`}
               >
                 {s}
               </button>
@@ -200,7 +200,7 @@ export default function CollateralRegisterPage() {
           capture="environment"
           multiple
           onChange={(e) => setNewFiles(Array.from(e.target.files ?? []))}
-          className="block w-full text-sm text-text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-brand-800"
+          className="block w-full text-sm text-text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-violet-50 file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-violet-800"
         />
         {newFiles.length > 0 && (
           <ul className="mt-2 space-y-0.5 text-xs text-text-muted">

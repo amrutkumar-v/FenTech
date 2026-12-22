@@ -4,8 +4,8 @@ import { PageHeader, Card } from '@/ui/Card'
 import { applyTheme, getThemePref, type ThemePref } from './theme'
 
 const OPTIONS: { id: ThemePref; label: string; desc: string; icon: typeof Sun }[] = [
-  { id: 'light', label: 'Light', desc: 'Always light, regardless of system setting.', icon: Sun },
-  { id: 'dark', label: 'Dark', desc: 'Always dark — easier on the eyes at night.', icon: Moon },
+  { id: 'light', label: 'Light', desc: 'Clean obsidian-adjacent white interface.', icon: Sun },
+  { id: 'dark', label: 'Dark', desc: 'Obsidian base with violet and blue accents.', icon: Moon },
   { id: 'system', label: 'System', desc: 'Follow this device light/dark preference automatically.', icon: Monitor },
 ]
 
@@ -36,8 +36,8 @@ export default function AppearanceSettingsPage() {
                 key={o.id}
                 className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors ${
                   pref === o.id
-                    ? 'border-brand-600 bg-brand-50 dark:bg-brand-950'
-                    : 'border-border-strong hover:bg-ink-50 dark:hover:bg-ink-900'
+                    ? 'border-violet-600 bg-violet-50 dark:bg-violet-950'
+                    : 'border-border-strong hover:bg-surface-raised dark:hover:bg-surface-elevated'
                 }`}
               >
                 <input
@@ -46,7 +46,7 @@ export default function AppearanceSettingsPage() {
                   value={o.id}
                   checked={pref === o.id}
                   onChange={() => choose(o.id)}
-                  className="mt-1 size-3.5 accent-brand-600"
+                  className="mt-1 size-3.5 accent-violet-600"
                 />
                 <span>
                   <span className="flex items-center gap-1.5 text-sm font-medium text-text-primary">

@@ -66,7 +66,7 @@ export default function UsersSettingsPage() {
             {data.map((u) => (
               <li key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <span className="flex size-9 items-center justify-center rounded-full bg-ink-100 text-ink-600 dark:bg-ink-800 dark:text-ink-300">
+                  <span className="flex size-9 items-center justify-center rounded-full bg-surface-raised text-violet-600 dark:bg-surface-elevated dark:text-violet-400">
                     <UserCog className="size-4.5" aria-hidden />
                   </span>
                   <div>

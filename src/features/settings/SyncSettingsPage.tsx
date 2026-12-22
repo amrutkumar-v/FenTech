@@ -94,7 +94,7 @@ export default function SyncSettingsPage() {
           label="Connectivity"
           value={
             status.connectivity === 'online' ? (
-              <span className="inline-flex items-center gap-1.5 text-brand-700 dark:text-brand-300"><Wifi className="size-4" aria-hidden /> Online</span>
+              <span className="inline-flex items-center gap-1.5 text-violet-600 dark:text-violet-400"><Wifi className="size-4" aria-hidden /> Online</span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-amber-700 dark:text-amber-300"><WifiOff className="size-4" aria-hidden /> Offline</span>
             )
@@ -130,8 +130,8 @@ export default function SyncSettingsPage() {
                     <p className="text-[11px] text-text-muted">opId {op.opId} · created {op.createdAt}</p>
                     {op.lastError && <p className="mt-1 text-xs text-red-700 dark:text-red-400">{op.lastError}</p>}
                     <details className="mt-1">
-                      <summary className="cursor-pointer text-xs text-brand-700 dark:text-brand-300">Review payload</summary>
-                      <pre className="mt-1 max-h-40 overflow-auto rounded bg-ink-50 p-2 text-[11px] dark:bg-ink-900">
+                      <summary className="cursor-pointer text-xs text-violet-600 dark:text-violet-400">Review payload</summary>
+                      <pre className="mt-1 max-h-40 overflow-auto rounded bg-surface-raised p-2 text-[11px] dark:bg-surface-elevated">
                         {JSON.stringify(op.payload, null, 2)}
                       </pre>
                     </details>

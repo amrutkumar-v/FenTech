@@ -48,7 +48,7 @@ export default function SettingsPage() {
       <Card className="mb-6 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-full bg-brand-100 text-brand-800 dark:bg-brand-950 dark:text-brand-200">
+            <span className="flex size-10 items-center justify-center rounded-lg bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-200">
               <UserCog className="size-5" aria-hidden />
             </span>
             <div>
@@ -60,7 +60,7 @@ export default function SettingsPage() {
             <span>{status.pending} pending sync</span>
             <span aria-hidden>·</span>
             <span>{status.conflicts} conflicts</span>
-            <button type="button" onClick={() => void logout()} className="rounded border border-border-strong px-2.5 py-1 text-xs font-medium text-text-secondary hover:bg-ink-50 dark:hover:bg-ink-800">
+            <button type="button" onClick={() => void logout()} className="rounded border border-border-strong px-2.5 py-1 text-xs font-medium text-text-secondary hover:bg-surface-raised hover:text-text-primary transition-colors">
               Sign out
             </button>
           </div>
@@ -70,9 +70,9 @@ export default function SettingsPage() {
       <div className="grid gap-4 sm:grid-cols-2">
         {entries.filter((e) => can(e.perm)).map((e) => (
           <Link key={e.to} to={e.to} className="group">
-            <Card className="h-full p-4 transition-shadow group-hover:shadow-panel">
+            <Card className="h-full p-4 hover-surface touch-ready">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                   <e.icon className="size-4.5" aria-hidden />
                 </span>
                 <div className="min-w-0">
@@ -89,8 +89,8 @@ export default function SettingsPage() {
       </div>
 
       {getApi().mode === 'mock' && (
-        <Card className="mt-6 border-amber-300 bg-amber-50 p-4 dark:border-amber-800 dark:bg-amber-950">
-          <p className="text-xs text-amber-900 dark:text-amber-200">
+        <Card className="mt-6 border-violet-500/20 bg-violet-500/10 p-4 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300">
+          <p className="text-xs text-violet-300 dark:text-violet-300">
             <strong>Demo mode.</strong> This app is running against the built-in mock backend with sample
             “Demo —” fixtures. No real financial data is stored. Start with <code>npm run dev</code> and set
             <code> VITE_API_MODE=http</code> + <code>VITE_API_BASE_URL</code> to point at a real backend.

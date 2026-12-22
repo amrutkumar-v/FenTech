@@ -40,7 +40,7 @@ export function PeriodFilter({
               }
               aria-pressed={value.period === p.id}
               className={`rounded px-2.5 py-1.5 text-xs font-medium transition-colors
-                ${value.period === p.id ? 'bg-brand-700 text-white' : 'text-text-secondary hover:bg-ink-100 dark:hover:bg-ink-800'}`}
+                ${value.period === p.id ? 'bg-violet-600 text-white' : 'text-text-secondary hover:bg-surface-raised'}`}
             >
               {p.label}
             </button>

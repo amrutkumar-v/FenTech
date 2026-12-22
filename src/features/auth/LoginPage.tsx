@@ -50,15 +50,15 @@ export function LoginPage() {
     <div className="flex min-h-full items-center justify-center bg-surface-sunken px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex size-12 items-center justify-center rounded-xl bg-brand-700 text-white">
+          <div className="mb-3 flex size-12 items-center justify-center rounded-lg bg-violet-600 text-white shadow-violet">
             <ShieldCheck className="size-6" aria-hidden />
           </div>
-          <h1 className="text-xl font-semibold text-text-primary">Finance Management System</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-text-primary">Finance Management System</h1>
           <p className="mt-1 text-sm text-text-muted">Private access for authorized users only</p>
         </div>
 
         {isMockMode() && (
-          <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+          <div className="mb-4 rounded-lg border border-violet-500/20 bg-violet-500/10 px-3 py-2.5 text-xs text-violet-300 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300">
             <p className="font-semibold">Development mock mode</p>
             <p className="mt-0.5">
               No backend is connected. Demo fixtures load on first use and are clearly labelled.
@@ -67,7 +67,7 @@ export function LoginPage() {
               {DEMO_USERS.map((u) => (
                 <li key={u.id}>
                   {u.email} / {DEMO_PASSWORD}{' '}
-                  <span className="font-sans text-amber-700 dark:text-amber-400">({u.role})</span>
+                  <span className="font-sans text-violet-400 dark:text-violet-300">({u.role})</span>
                 </li>
               ))}
             </ul>
@@ -78,7 +78,7 @@ export function LoginPage() {
           <CardBody>
             <form onSubmit={onSubmit} noValidate className="space-y-4">
               {error && (
-                <div className="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200" role="alert">
+                <div className="rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-sm text-error dark:text-error" role="alert">
                   {error}
                 </div>
               )}
@@ -108,7 +108,7 @@ export function LoginPage() {
                     type="button"
                     onClick={() => setShowPw((v) => !v)}
                     aria-label={showPw ? 'Hide password' : 'Show password'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-text-muted hover:text-text-primary"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-text-muted hover:text-text-primary"
                   >
                     {showPw ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
                   </button>
@@ -122,7 +122,7 @@ export function LoginPage() {
         </Card>
 
         <p className="mt-4 text-center text-xs text-text-muted">
-          Only two authorized users can access this system. Unauthorized access is prohibited.
+          Only two authorized users can access this system. Unauthorised access is prohibited.
         </p>
       </div>
     </div>

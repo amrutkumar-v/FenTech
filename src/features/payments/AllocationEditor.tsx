@@ -83,7 +83,7 @@ export function AllocationEditor({
               value={value[c.id]}
               onChange={(e) => setComponent(c.id, e.target.value)}
               placeholder="0.00"
-              className="num w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm focus:border-brand-500 focus:outline-none"
+              className="num w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm focus:border-violet-500 focus:outline-none"
               aria-describedby={`alloc-${c.id}-hint`}
             />
             <p id={`alloc-${c.id}-hint`} className="mt-0.5 text-[11px] text-text-muted">
@@ -94,7 +94,7 @@ export function AllocationEditor({
       </div>
 
       <div
-        className={`mt-3 flex items-center justify-between rounded-md px-3 py-2 text-sm ${balanced ? 'bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-100' : 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200'}`}
+        className={`mt-3 flex items-center justify-between rounded-md px-3 py-2 text-sm ${balanced ? 'bg-violet-50 text-violet-900 dark:bg-violet-950 dark:text-violet-100' : 'bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-200'}`}
         role="status"
       >
         <span>

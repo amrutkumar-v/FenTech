@@ -40,35 +40,33 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="m-auto w-full rounded-xl border border-border-base bg-surface-raised p-0 text-text-primary shadow-popover backdrop:bg-ink-950/50 open:animate-fade-in"
-      style={{ maxWidth: wide ? '44rem' : '28rem' }}
+      className="m-auto w-full rounded-lg border border-border-base bg-surface-raised p-0 text-text-primary shadow-xl"
+      style={{ maxWidth: wide ? '52rem' : '32rem' }}
       aria-labelledby="modal-title"
     >
-      <div className="flex items-center justify-between border-b border-border-base px-4 py-3">
-        <h2 id="modal-title" className="text-sm font-semibold">
+      <div className="flex items-center justify-between border-b border-border-base px-6 py-4">
+        <h2 id="modal-title" className="text-sm font-semibold tracking-tight text-text-primary">
           {title}
         </h2>
         <button
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="rounded-md p-1 text-text-muted hover:bg-ink-100 hover:text-text-primary dark:hover:bg-ink-800"
+          className="rounded-lg p-2 text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
         >
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <div className="px-4 py-4">{children}</div>
+      <div className="px-6 py-6">{children}</div>
       {footer && (
-        <div className="flex justify-end gap-2 border-t border-border-base px-4 py-3">{footer}</div>
+        <div className="flex justify-end gap-2 border-t border-border-base px-6 py-4">
+          {footer}
+        </div>
       )}
     </dialog>
   )
 }
 
-/**
- * Confirmation dialog for sensitive / irreversible financial operations
- * (SRS 8.1: confirm closure, reversal, restore, agreement changes).
- */
 export function ConfirmDialog({
   open,
   onClose,
@@ -119,15 +117,15 @@ export function ConfirmDialog({
     >
       <div className="text-sm text-text-secondary [&_p]:mb-2">{message}</div>
       {requirePhrase && (
-        <div className="mt-3">
-          <label htmlFor="confirm-phrase" className="mb-1 block text-xs font-medium text-text-secondary">
-            Type <span className="font-mono font-semibold">{requirePhrase}</span> to confirm
+        <div className="mt-4">
+          <label htmlFor="confirm-phrase" className="mb-2 block text-xs font-medium text-text-secondary">
+            Type <span className="font-mono font-semibold text-text-primary">{requirePhrase}</span> to confirm
           </label>
           <input
             id="confirm-phrase"
             value={phrase}
             onChange={(e) => setPhrase(e.target.value)}
-            className="w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm"
+            className="w-full rounded-lg border border-border-strong bg-surface-raised px-4 py-3 text-sm text-text-primary focus:border-violet-500 focus:ring-1 focus:ring-violet-500"
             autoComplete="off"
           />
         </div>

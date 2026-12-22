@@ -71,9 +71,9 @@ export default function ReportsHubPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {REPORTS.filter((r) => can(r.perm)).map((r) => (
           <Link key={r.to} to={r.to} className="group">
-            <Card className="h-full p-4 transition-shadow group-hover:shadow-panel">
+            <Card className="h-full p-4 hover-surface touch-ready">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950 dark:text-brand-300">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300">
                   <r.icon className="size-4.5" aria-hidden />
                 </span>
                 <div className="min-w-0">

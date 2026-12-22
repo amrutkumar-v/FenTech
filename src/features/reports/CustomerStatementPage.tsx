@@ -45,7 +45,7 @@ function CustomerPicker() {
           <ul className="divide-y divide-border-base">
             {data.items.map((c) => (
               <li key={c.id}>
-                <Link to={`/reports/customer/${c.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-ink-50/60 dark:hover:bg-ink-900/40">
+                <Link to={`/reports/customer/${c.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover-surface">
                   <div>
                     <p className="text-sm font-medium text-text-primary">{c.name}</p>
                     <p className="text-[11px] text-text-muted">{c.phone} · {c.activeAccountCount} active account{c.activeAccountCount === 1 ? '' : 's'}</p>
@@ -92,7 +92,7 @@ function Statement({ customer }: { customer: CustomerDetail }) {
       key: 'link',
       header: 'Receipt',
       render: (t) => (
-        <Link to={`/receipts/${t.id}`} className="text-xs text-brand-700 hover:underline dark:text-brand-300">
+        <Link to={`/receipts/${t.id}`} className="text-xs text-violet-600 hover:underline dark:text-violet-400">
           View
         </Link>
       ),
@@ -234,7 +234,7 @@ export default function CustomerStatementPage() {
               onChange={(e) =>
                 setCustom(e.target.checked ? { from: todayISO(), to: todayISO() } : null)
               }
-              className="size-3.5 rounded border-border-strong accent-brand-600"
+              className="size-3.5 rounded border-border-strong accent-violet-600"
             />
             Filter by date
           </label>

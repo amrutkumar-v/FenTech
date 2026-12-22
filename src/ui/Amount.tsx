@@ -25,7 +25,7 @@ export function Amount({
   let tone = ''
   if (signed && value) {
     const n = Number(value)
-    if (n > 0) tone = 'text-brand-700 dark:text-brand-300'
+    if (n > 0) tone = 'text-violet-600 dark:text-violet-400'
     else if (n < 0) tone = 'text-red-700 dark:text-red-400'
   }
   return (

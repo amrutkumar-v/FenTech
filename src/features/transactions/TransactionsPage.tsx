@@ -146,7 +146,7 @@ export default function TransactionsPage() {
                 {data.items.map((t) => (
                   <tr
                     key={t.id}
-                    className={`border-b border-border-base last:border-0 ${t.type === 'reversal' ? 'bg-amber-50/40 dark:bg-amber-950/25' : ''}`}
+                    className={`border-b border-border-base last:border-0 ${t.type === 'reversal' ? 'bg-violet-500/10 dark:bg-violet-950/20' : ''}`}
                   >
                     <td className="px-3 py-2 whitespace-nowrap text-text-secondary">{formatDate(t.date)}</td>
                     <td className="px-3 py-2">

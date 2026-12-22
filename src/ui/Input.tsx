@@ -18,11 +18,11 @@ export function Field({
   className?: string
 }) {
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={`flex flex-col gap-2 ${className}`}>
       <label htmlFor={htmlFor} className="text-sm font-medium text-text-primary">
         {label}
         {required && (
-          <span className="ml-0.5 text-red-600 dark:text-red-400" aria-hidden>
+          <span className="ml-0.5 text-violet-500 dark:text-violet-400" aria-hidden>
             *
           </span>
         )}
@@ -30,7 +30,7 @@ export function Field({
       {children}
       {hint && !error && <p className="text-xs text-text-muted">{hint}</p>}
       {error && (
-        <p className="text-xs font-medium text-red-600 dark:text-red-400" role="alert">
+        <p className="text-xs font-medium text-error" role="alert">
           {error}
         </p>
       )}
@@ -39,11 +39,12 @@ export function Field({
 }
 
 const inputBase =
-  'w-full rounded-md border border-border-strong bg-surface px-3 py-2 text-sm text-text-primary ' +
+  'w-full rounded-lg border border-border-strong bg-surface-raised px-4 py-3 text-sm text-text-primary ' +
   'placeholder:text-text-muted shadow-none ' +
-  'focus:border-brand-500 focus:outline-2 focus:outline-brand-500/40 ' +
-  'disabled:bg-ink-50 disabled:text-text-muted dark:bg-ink-900 dark:border-ink-700 ' +
-  'aria-[invalid=true]:border-red-500'
+  'focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus:ring-offset-0 ' +
+  'disabled:bg-surface-sunken disabled:text-text-muted dark:bg-surface-raised dark:border-border-strong ' +
+  'aria-[invalid=true]:border-error aria-[invalid=true]:focus:ring-error ' +
+  'touch-ready transition-colors duration-200'
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
   function Input({ className = '', invalid, ...rest }, ref) {
@@ -66,7 +67,7 @@ export const Select = forwardRef<
     <select
       ref={ref}
       aria-invalid={invalid || undefined}
-      className={`${inputBase} appearance-none pr-8 ${className}`}
+      className={`${inputBase} appearance-none pr-10 ${className}`}
       {...rest}
     >
       {children}

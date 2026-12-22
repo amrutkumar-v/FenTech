@@ -217,7 +217,7 @@ export default function RecordDisbursementPage() {
                     role="radio"
                     aria-checked={method === m.id}
                     onClick={() => setMethod(m.id)}
-                    className={`rounded-md border px-3 py-2 text-sm font-medium ${method === m.id ? 'border-brand-600 bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-100' : 'border-border-strong bg-surface text-text-secondary hover:bg-ink-50 dark:hover:bg-ink-800'}`}
+                    className={`rounded-md border px-3 py-2 text-sm font-medium ${method === m.id ? 'border-violet-600 bg-violet-50 text-violet-900 dark:bg-violet-950 dark:text-violet-100' : 'border-border-strong bg-surface-raised text-text-secondary hover:bg-surface-raised dark:hover:bg-surface-elevated'}`}
                   >
                     {m.label}
                   </button>

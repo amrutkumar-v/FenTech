@@ -12,6 +12,8 @@ interface AuthContextValue {
   user: User | null
   role: UserRole | undefined
   loading: boolean
+  authError: string | null
+  clearAuthError: () => void
   login: (email: string, password: string) => Promise<void>
   logout: () => Promise<void>
   can: (permission: Permission) => boolean
@@ -22,6 +24,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(true)
+  const [authError, setAuthError] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -43,6 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             localStorage.setItem(SESSION_KEY, JSON.stringify(fresh))
           } else if (getApi().mode === 'http') {
             setSession(null)
+            setAuthError('Your session has expired. Please sign in again.')
             localStorage.removeItem(SESSION_KEY)
           }
         }
@@ -58,9 +62,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
-    const s = await getApi().login({ email, password })
-    setSession(s)
-    localStorage.setItem(SESSION_KEY, JSON.stringify(s))
+    try {
+      const s = await getApi().login({ email, password })
+      setSession(s)
+      setAuthError(null)
+      localStorage.setItem(SESSION_KEY, JSON.stringify(s))
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'unauthorized') {
+        setAuthError(err.message)
+      } else {
+        setAuthError(err instanceof Error ? err.message : 'Sign-in failed.')
+      }
+      throw err
+    }
   }, [])
 
   const logout = useCallback(async () => {
@@ -73,17 +87,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.removeItem(SESSION_KEY)
   }, [])
 
+  const clearAuthError = useCallback(() => setAuthError(null), [])
+
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
       user: session?.user ?? null,
       role: session?.user.role,
       loading,
+      authError,
+      clearAuthError,
       login,
       logout,
       can: (p) => can(session?.user.role, p),
     }),
-    [session, loading, login, logout],
+    [session, loading, authError, clearAuthError, login, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
