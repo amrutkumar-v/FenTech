@@ -1,54 +1,33 @@
-# SRS-to-Screen Traceability Matrix
+# SRS traceability
 
-Source: SRS v1.0 (Finance Management System). Extracted to: `C:\Users\vamru\AppData\Local\Temp\opencode\srs_text.txt`
+Source: Finance Management System SRS **v1.0**, 19 October 2026. A version 1.1 was mentioned but was not found, so anything new in it is not covered here.
 
-## Core rules (cross-cutting)
-- BR-003: One account per customer per finance type — `CustomerFormPage` duplicate check with acknowledgement; `AccountFormPage` blocks duplicates.
-- BR-008: Outstanding = sum of RECORDED ledger allocations — `computeOutstanding` in `src/api/mock/db.ts`.
-- INT-006: No interest/penalty computation in frontend — `AllocationEditor`, `AccountDetailPage`, reports never compute rates; `SettlementPreview` is server-authoritative.
-- COL-001: Collateral photos required for Gold/Papers/Property/Other(collateral-backed), never Free Hand — `AccountFormPage`, `CollateralRegisterPage`.
-- PAY-005: Manual allocation — `AllocationEditor.tsx`, `RecordPaymentPage`, `RecordDisbursementPage`.
-- BR-011: Stable client-side opId before enqueue, idempotent sync — `newId()` in `lib/ids.ts`, `useOfflineAction`, `syncOperations`.
-- BR-012: Conflicts never auto-resolved; human review required — `SyncProvider`, `SyncSettingsPage`.
-- SRS 7.2: Pending records labeled "not yet confirmed by the server" — `SyncBadge`, dashboard alerts, UI.
-- SRS 6.1/6.2: Roles operator vs admin — `permissions.ts`, `AuthProvider`, Settings pages gate by permission.
+Tests: **E** `src/finance/engine.test.ts`, **L** `server/ledger.test.ts`, **H** `server/http.test.ts`, **S** `server/storage.test.ts`, **A** app tests in `src/`, **B** checked by hand in a browser with invented data.
 
-## SRS §4 Reports
-- RPT-002 Daily activity — `DailyReportPage`
-- RPT-003 Weekly collections — `WeeklyReportPage`
-- RPT-004 Monthly comparison — `MonthlyReportPage`
-- RPT-005 Customer statement — `CustomerStatementPage`
-- RPT-008 Outstanding breakdown — `OutstandingReportPage`, `DashboardPage`
-- RPT-009 Collections not profit — UI notes
-- RPT-011 Backup status — `BackupReportPage`, `BackupSettingsPage`
-- RPT-012 Reports from recorded transactions only — all report pages + tests
+| Requirement | Where | Checked by |
+| --- | --- | --- |
+| SEC-001, BR-014, AC-014 sign-in, two users | `server/auth.ts`, `server/http.ts` | H, B |
+| SEC-002 roles | `src/domain/permissions.ts`, enforced in `server/http.ts` | H, A |
+| SEC-003 lost device | Settings → Signed-in devices | H |
+| SEC-004 protection | HTTPS through a proxy, encrypted backups, disk encryption. **The database file is not encrypted by the app** | S for backups |
+| CUS-001…006, AC-001 customers, duplicates, history | `features/customers` | L, B |
+| ACC-001…004, AC-003 types, one per type, own terms | `features/accounts`, `server/commands.ts` | L, B |
+| ACC-005 schedules | `features/accounts/SchedulePage`, `src/finance` | E, L, B |
+| ACC-006, 007, 009, AC-015 status, closure, settlement | `features/accounts/CloseAccountPage` | L, B |
+| ACC-008, INT-005, AC-016 versions of terms | `server/commands.ts`, `src/finance/engine.ts` | E, L |
+| COL-001…006, AC-002 collateral and photos | `features/collateral`, `server/commands.ts` | L, H, S |
+| PAY-001…005, AC-004, 005 payments, split, methods | `features/payments` | L, A, B |
+| PAY-006, 007, BR-011, AC-012 IDs, no duplicates | `server/core.ts`, `src/offline` | L, A, B |
+| PAY-008, BR-009, AC-006 corrections | `ReverseDialog`, database triggers | L, S, B |
+| PAY-009, 010 ledger and methods | `features/accounts/AccountDetailPage` | L, B |
+| INT-001…004 interest, breakdown, precision | `src/finance/engine.ts`, `InterestPanel` | E, B |
+| INT-006 no invented rules | Engine answers "not configured" | E |
+| CASH-001…007, AC-009 cashbook | `features/cashbook`, `server/cashbook.ts` | L, B |
+| COLL-001…005 due list and follow-up | `features/collections` | L, B |
+| COLL-006 messaging | Not built: optional, and needs separate permission | – |
+| RPT-001…012, AC-007, 008, 017 dashboard and reports | `features/dashboard`, `features/reports`, `server/reports.ts` | L (400 random operations), B |
+| PRN-001…008, AC-010 print, PDF, CSV, Excel | `ReportPage`, `ReceiptPage`, `src/lib/export.ts` | A, B; PDF through the browser's print dialog |
+| BR-012, AC-011 offline entries | `src/offline` | A, B |
+| BR-013, AC-013 backup with photos, restore | `server/backup.ts` | S, B |
 
-## SRS §5 Domain model
-Entities: User/Session, Customer, AgreementVersion, FinanceAccount, Collateral, Transaction, ScheduleItem, DueItem, Expense, CashbookDay/CashMovement, Receipt, AuditEvent, BackupStatus, report DTOs — `src/domain/types.ts`.
-
-## Pages
-- Login — `src/features/auth/LoginPage.tsx`
-- Dashboard — `src/features/dashboard/DashboardPage.tsx`
-- Customers list/form/profile — `src/features/customers/*`
-- Accounts form/detail/terms/close — `src/features/accounts/*`
-- Collateral register — `src/features/collateral/CollateralRegisterPage.tsx`
-- Payments — `src/features/payments/*`
-- Receipts — `src/features/receipts/ReceiptPage.tsx`
-- Transactions/ledger + reversal — `src/features/transactions/TransactionsPage.tsx`
-- Collections — `src/features/collections/CollectionsPage.tsx`
-- Cashbook — `src/features/cashbook/CashbookPage.tsx`
-- Reports hub + 8 pages — `src/features/reports/*`
-- Settings + 4 pages — `src/features/settings/*`
-
-## Tests
-- `src/lib/money.test.ts` (INT-004)
-- `src/domain/permissions.test.ts` (SRS §2, SEC-002, OD-014)
-- `src/api/mock/balance.test.ts` (BR-008)
-- `src/lib/dates.test.ts` (RPT-002)
-- `src/features/payments/allocation.test.ts` (PAY-005)
-
-## Artifacts
-- Design tokens + dark mode — `src/index.css`
-- PWA — `vite.config.ts` (VitePWA), `public/*`
-- Offline — `src/offline/*`
-- API — `src/api/*`
+Open decisions OD-001…OD-020: [BUSINESS-VALIDATION.md](BUSINESS-VALIDATION.md).

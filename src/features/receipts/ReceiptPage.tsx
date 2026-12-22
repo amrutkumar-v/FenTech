@@ -1,140 +1,77 @@
-import { Link, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Printer, Download, ArrowLeft } from 'lucide-react'
+import { Printer, Undo2 } from 'lucide-react'
 import { getApi } from '@/api/provider'
-import { PageHeader, Card, CardBody } from '@/ui/Card'
-import { Button } from '@/ui/Button'
-import { Amount, AmountLine } from '@/ui/Amount'
-import { LoadingState, ErrorState } from '@/ui/States'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { ReverseDialog } from '@/features/transactions/ReverseDialog'
 import { formatDate, formatDateTime } from '@/lib/dates'
-import { PAYMENT_METHOD_LABELS, FINANCE_TYPE_LABELS } from '@/lib/format'
+import { formatINR, PAYMENT_METHOD_LABELS, TRANSACTION_TYPE_LABELS } from '@/lib/format'
+import { AmountLine } from '@/ui/Amount'
+import { Button } from '@/ui/Button'
+import { Card, CardBody, Facts, Notice, PageHeader } from '@/ui/Card'
+import { Loaded } from '@/ui/States'
+import { useToast } from '@/ui/Toast'
 
-/**
- * Printable receipt / transaction record (PRN-002, PRN-003, PRN-008).
- * PDF export uses the browser's print-to-PDF so values always match the
- * source record exactly — no second rendering path to drift.
- */
+const HEADING = { receipt: 'Payment receipt', disbursement: 'Disbursement voucher', adjustment: 'Charge note', reversal: 'Correction note' } as const
+const PART = { principal: 'Principal', interest: 'Interest', other: 'Other dues' } as const
+
 export default function ReceiptPage() {
-  const { txnId } = useParams<{ txnId: string }>()
-  const { data: receipt, isLoading, error, refetch } = useQuery({
-    queryKey: ['receipt', txnId],
-    queryFn: () => getApi().getReceipt(txnId!),
-    enabled: !!txnId,
-  })
-
-  if (isLoading) return <LoadingState label="Loading receipt…" />
-  if (error || !receipt) {
-    return <ErrorState message={error instanceof Error ? error.message : 'Receipt not found.'} onRetry={() => void refetch()} />
-  }
-
-  const r = receipt
-
+  const { txnId = '' } = useParams()
+  const navigate = useNavigate()
+  const toast = useToast()
+  const { can } = useAuth()
+  const [reversing, setReversing] = useState(false)
+  const query = useQuery({ queryKey: ['receipt', txnId], queryFn: () => getApi().getReceipt(txnId) })
+  const r = query.data
   return (
-    <div className="mx-auto max-w-lg">
+    <div className="print-flat mx-auto max-w-xl">
       <div className="no-print">
         <PageHeader
-          back={
-            <Link to="/transactions" className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-text-primary">
-              <ArrowLeft className="size-3.5" aria-hidden /> Ledger
-            </Link>
-          }
-          title={r.type === 'disbursement' ? 'Disbursement record' : 'Payment receipt'}
-          subtitle={r.receiptNo}
-          actions={
+          title="Receipt" back={{ to: '/transactions', label: 'Transactions' }}
+          actions={r && (
             <>
-              <Button variant="outline" size="sm" icon={<Printer className="size-3.5" aria-hidden />} onClick={() => window.print()}>
-                Print
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                icon={<Download className="size-3.5" aria-hidden />}
-                title="Use Print → Save as PDF in the dialog"
-                onClick={() => window.print()}
-              >
-                PDF
-              </Button>
+              <Button size="sm" icon={<Printer className="size-4" aria-hidden />} onClick={() => window.print()}>Print or PDF</Button>
+              {can('transactions:reverse') && r.type !== 'reversal' && !r.reversedByReceiptNo && <Button variant="secondary" size="sm" icon={<Undo2 className="size-4" aria-hidden />} onClick={() => setReversing(true)}>Reverse</Button>}
             </>
-          }
+          )}
         />
       </div>
-
-      <Card className="print-page">
-        <CardBody>
-          <div className="border-b border-dashed border-border-strong pb-4 text-center">
-            <p className="text-base font-semibold text-text-primary">{r.businessName}</p>
-            {r.businessContact && <p className="text-xs text-text-muted">{r.businessContact}</p>}
-            <p className="mt-1 text-xs uppercase tracking-widest text-text-muted">
-              {r.type === 'disbursement' ? 'Disbursement record' : 'Receipt for payment received'}
-            </p>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-y-2 text-sm">
-            <span className="text-text-muted">Receipt no.</span>
-            <span className="num text-right font-medium">{r.receiptNo}</span>
-            <span className="text-text-muted">Date</span>
-            <span className="num text-right">{formatDate(r.date)}</span>
-            <span className="text-text-muted">Customer</span>
-            <span className="text-right font-medium">{r.customerName}</span>
-            <span className="text-text-muted">Phone</span>
-            <span className="num text-right">{r.customerPhone}</span>
-            <span className="text-text-muted">Account</span>
-            <span className="text-right">{FINANCE_TYPE_LABELS[r.financeType]}</span>
-            <span className="text-text-muted">Method</span>
-            <span className="text-right">{PAYMENT_METHOD_LABELS[r.method]}</span>
-            {r.reference && (
-              <>
-                <span className="text-text-muted">Reference</span>
-                <span className="num text-right">{r.reference}</span>
-              </>
+      <Loaded query={query}>
+        {(x) => (
+          <Card><CardBody className="space-y-4 sm:p-8">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-base pb-4">
+              <div><p className="text-base font-semibold">{x.businessName || 'Finance Management System'}</p>{x.businessContact && <p className="text-xs text-text-muted">{x.businessContact}</p>}</div>
+              <div className="text-right"><p className="text-sm font-semibold">{HEADING[x.type]}</p><p className="num text-xs text-text-muted">{x.receiptNo}</p></div>
+            </div>
+            {x.reversedByReceiptNo && <Notice tone="warning" title="Reversed">Cancelled by {x.reversedByReceiptNo}. This receipt is no longer valid.</Notice>}
+            {x.reversalOfReceiptNo && <Notice title={`Cancels ${x.reversalOfReceiptNo}`}>Reason: {x.reversalReason}</Notice>}
+            <div><p className="text-xs text-text-muted">{TRANSACTION_TYPE_LABELS[x.type]}</p><p className="text-3xl font-semibold tracking-tight">{formatINR(x.amount)}</p></div>
+            <Facts items={[
+              ['Date', formatDate(x.date)], ['Customer', x.customerName], ['Phone', x.customerPhone], ['Account', x.accountLabel],
+              x.method !== 'non_cash' && ['Paid by', PAYMENT_METHOD_LABELS[x.method]], !!x.reference && ['Reference', x.reference], !!x.notes && ['Notes', x.notes], ['Recorded by', x.actorName],
+            ]} />
+            {x.allocation.length > 0 && x.type !== 'disbursement' && (
+              <div className="border-t border-border-base pt-3"><p className="mb-1 text-sm font-semibold">Split</p>{x.allocation.map((a) => <AmountLine key={a.component} label={PART[a.component]} value={a.amount} />)}</div>
             )}
-            <span className="text-text-muted">Recorded by</span>
-            <span className="text-right">{r.actorName}</span>
-          </div>
-
-          <div className="mt-4 rounded-lg bg-surface-sunken px-4 py-3">
-            <p className="text-xs uppercase tracking-wide text-text-muted">Amount</p>
-            <p className="num mt-0.5 text-2xl font-bold text-text-primary">
-              <Amount value={r.amount} strong />
-            </p>
-          </div>
-
-          {r.allocation.length > 0 && (
-            <div className="mt-4">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-muted">Allocation</p>
-              {r.allocation.map((line, i) => (
-                <AmountLine key={i} label={line.component === 'other' ? 'Other dues' : line.component.charAt(0).toUpperCase() + line.component.slice(1)} value={line.amount} />
-              ))}
-              <p className="mt-1 text-[11px] text-text-muted">
-                Allocation was recorded manually as per the agreement (PAY-005).
-              </p>
-            </div>
-          )}
-
-          {r.remainingOutstanding && (
-            <div className="mt-4 border-t border-dashed border-border-strong pt-3">
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-muted">
-                Remaining outstanding after this entry
-              </p>
-              <AmountLine label="Principal" value={r.remainingOutstanding.principal} />
-              <AmountLine label="Interest" value={r.remainingOutstanding.interest} />
-              <AmountLine label="Other" value={r.remainingOutstanding.other} />
-              <AmountLine label="Total" value={r.remainingOutstanding.total} strong />
-            </div>
-          )}
-
-          <div className="mt-6 grid grid-cols-2 gap-8 text-center text-xs text-text-muted">
-            <div className="border-t border-border-strong pt-2">Customer signature</div>
-            <div className="border-t border-border-strong pt-2">Authorized signature</div>
-          </div>
-
-          <p className="mt-4 text-center text-[10px] text-text-muted">
-            Generated {formatDateTime(r.generatedAt)} · Transaction ID {r.transactionId}
-            <br />
-            This is a computer-generated record. Interest/penalty calculations are not performed by this system.
-          </p>
-        </CardBody>
-      </Card>
+            {x.remainingOutstanding && (
+              <div className="border-t border-border-base pt-3">
+                <p className="mb-1 text-sm font-semibold">Still owed after this entry</p>
+                <AmountLine label="Principal" value={x.remainingOutstanding.principal} /><AmountLine label="Interest" value={x.remainingOutstanding.interest} /><AmountLine label="Other dues" value={x.remainingOutstanding.other} />
+                <AmountLine label="Total" value={x.remainingOutstanding.total} strong />
+              </div>
+            )}
+            <div className="print-only pt-12"><div className="flex justify-between text-xs"><span className="border-t border-border-strong pt-1">Customer signature</span><span className="border-t border-border-strong pt-1">Authorised signature</span></div></div>
+            <p className="text-xs text-text-muted">Recorded {formatDateTime(x.generatedAt)}.</p>
+          </CardBody></Card>
+        )}
+      </Loaded>
+      {reversing && r && (
+        <ReverseDialog
+          what="entry" entry={{ amount: r.amount, date: r.date, label: r.receiptNo }} onClose={() => setReversing(false)} submit={(i) => getApi().reverseTransaction(txnId, i).then((t) => navigate(`/receipts/${t.id}`))}
+          onDone={() => { setReversing(false); toast.success('Entry reversed') }}
+        />
+      )}
     </div>
   )
 }

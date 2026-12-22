@@ -1,91 +1,71 @@
-import { type InputHTMLAttributes, type SelectHTMLAttributes, type TextareaHTMLAttributes, forwardRef } from 'react'
+import {
+  cloneElement, forwardRef, isValidElement, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
+} from 'react'
 
-export function Field({
-  label,
-  htmlFor,
-  required,
-  hint,
-  error,
-  children,
-  className = '',
-}: {
-  label: string
-  htmlFor: string
-  required?: boolean
-  hint?: string
-  error?: string
-  children: React.ReactNode
-  className?: string
+/** Label, hint and error for one control; connects them for screen readers. */
+export function Field({ label, htmlFor, required, hint, error, children, className = '' }: {
+  label: ReactNode; htmlFor: string; required?: boolean; hint?: ReactNode; error?: string; children: ReactNode; className?: string
 }) {
+  const noteId = hint || error ? `${htmlFor}-note` : undefined
+  const control = isValidElement(children)
+    ? cloneElement(children as ReactElement<Record<string, unknown>>, { 'aria-describedby': noteId, 'aria-invalid': error ? true : undefined, 'aria-required': required || undefined })
+    : children
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
       <label htmlFor={htmlFor} className="text-sm font-medium text-text-primary">
         {label}
-        {required && (
-          <span className="ml-0.5 text-violet-500 dark:text-violet-400" aria-hidden>
-            *
-          </span>
-        )}
+        {required && <span className="ml-0.5 text-error" aria-hidden>*</span>}
       </label>
-      {children}
-      {hint && !error && <p className="text-xs text-text-muted">{hint}</p>}
-      {error && (
-        <p className="text-xs font-medium text-error" role="alert">
-          {error}
-        </p>
-      )}
+      {control}
+      {error ? <p id={noteId} className="text-xs font-medium text-error" role="alert">{error}</p>
+        : hint ? <p id={noteId} className="text-xs text-text-muted">{hint}</p> : null}
     </div>
   )
 }
 
-const inputBase =
-  'w-full rounded-lg border border-border-strong bg-surface-raised px-4 py-3 text-sm text-text-primary ' +
-  'placeholder:text-text-muted shadow-none ' +
-  'focus:border-violet-500 focus:ring-1 focus:ring-violet-500 focus:ring-offset-0 ' +
-  'disabled:bg-surface-sunken disabled:text-text-muted dark:bg-surface-raised dark:border-border-strong ' +
-  'aria-[invalid=true]:border-error aria-[invalid=true]:focus:ring-error ' +
-  'touch-ready transition-colors duration-200'
+const base = `w-full min-w-0 rounded-lg border border-border-strong bg-surface-raised px-3 py-2.5 text-base sm:text-sm text-text-primary
+  placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40
+  disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted aria-[invalid=true]:border-error`
 
-export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }>(
-  function Input({ className = '', invalid, ...rest }, ref) {
-    return (
-      <input
-        ref={ref}
-        aria-invalid={invalid || undefined}
-        className={`${inputBase} ${className}`}
-        {...rest}
-      />
-    )
-  },
-)
-
-export const Select = forwardRef<
-  HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }
->(function Select({ className = '', invalid, children, ...rest }, ref) {
-  return (
-    <select
-      ref={ref}
-      aria-invalid={invalid || undefined}
-      className={`${inputBase} appearance-none pr-10 ${className}`}
-      {...rest}
-    >
-      {children}
-    </select>
-  )
+export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className = '', ...rest }, ref) {
+  return <input ref={ref} className={`${base} ${className}`} {...rest} />
 })
 
-export const Textarea = forwardRef<
-  HTMLTextAreaElement,
-  TextareaHTMLAttributes<HTMLTextAreaElement> & { invalid?: boolean }
->(function Textarea({ className = '', invalid, ...rest }, ref) {
-  return (
-    <textarea
-      ref={ref}
-      aria-invalid={invalid || undefined}
-      rows={3}
-      className={`${inputBase} resize-y ${className}`}
-      {...rest}
-    />
-  )
+export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className = '', ...rest }, ref) {
+  return <select ref={ref} className={`${base} ${className}`} {...rest} />
 })
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className = '', rows = 3, ...rest }, ref) {
+  return <textarea ref={ref} rows={rows} className={`${base} resize-y ${className}`} {...rest} />
+})
+
+export function MoneyInput({ value, onChange, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string; onChange: (v: string) => void }) {
+  return <Input inputMode="decimal" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} className="num" {...rest} />
+}
+
+export function Check({ checked, onChange, children, disabled }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; disabled?: boolean }) {
+  return (
+    <label className="flex items-start gap-2.5 text-sm text-text-secondary">
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-brand" />
+      <span>{children}</span>
+    </label>
+  )
+}
+
+/** One choice out of a few, always visible. */
+export function Segmented<T extends string>({ label, value, options, onChange, className = '' }: {
+  label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (v: T) => void; className?: string
+}) {
+  return (
+    <div role="group" aria-label={label} className={`inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border-base bg-surface-sunken p-0.5 ${className}`}>
+      {options.map((o) => (
+        <button
+          key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+          className={`min-h-8 rounded-md px-3 text-xs font-medium transition-colors ${value === o.id ? 'bg-brand text-white' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}

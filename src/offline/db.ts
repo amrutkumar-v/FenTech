@@ -2,138 +2,80 @@ import Dexie, { type Table } from 'dexie'
 import type { OutboxOp, OutboxOpKind } from '@/domain/types'
 
 /**
- * Offline persistence layer (IndexedDB via Dexie).
- *
- * BR-011/BR-012, SRS §7.2:
- *  - Outbox entries get a STABLE unique opId before enqueue — they survive
- *    app restarts and device reboots.
- *  - Sync is idempotent: the server acknowledges by opId; retries never
- *    create duplicates.
- *  - Locally cached entities are labelled provisional until acknowledged.
+ * What this device keeps (IndexedDB):
+ *  - outbox: entries made without a connection. They survive restarts and stay
+ *    until the server confirms them.
+ *  - cache: copies of a few lists, for looking things up without a connection.
+ *    Removed at sign-out.
  */
-
 export interface OutboxRow extends OutboxOp {
-  localSeq: number
+  localSeq?: number
 }
 
 export interface CacheRow {
   key: string
   value: unknown
   updatedAt: string
-  provisional: boolean
 }
 
-export interface PhotoRow {
-  id: string
-  blob: Blob
-  fileName: string
-  contentType: string
-  sizeBytes: number
-  createdAt: string
-  synced: boolean
-}
-
-export interface MetaRow {
-  key: string
-  value: unknown
-}
-
-export class OfflineDb extends Dexie {
+class OfflineDb extends Dexie {
   outbox!: Table<OutboxRow, number>
   cache!: Table<CacheRow, string>
-  photos!: Table<PhotoRow, string>
-  meta!: Table<MetaRow, string>
 
   constructor() {
     super('fms-offline')
-    this.version(1).stores({
-      outbox: '++localSeq, opId, kind, syncState, createdAt',
-      cache: 'key, updatedAt',
-      photos: 'id, synced, createdAt',
-      meta: 'key',
-    })
+    this.version(1).stores({ outbox: '++localSeq, opId, kind, syncState, createdAt', cache: 'key, updatedAt', photos: 'id, synced, createdAt', meta: 'key' })
+    this.version(2).stores({ outbox: '++localSeq, &opId, syncState, actorId', cache: 'key, updatedAt', photos: null, meta: null })
   }
 }
 
 export const offlineDb = new OfflineDb()
 
-export function newOpId(): string {
-  return crypto.randomUUID()
+export async function enqueueOp(kind: OutboxOpKind, payload: unknown, actorId: string, opId: string, summary: string): Promise<void> {
+  const existing = await offlineDb.outbox.where('opId').equals(opId).first()
+  if (existing) return // the same form submitted twice
+  await offlineDb.outbox.add({ opId, kind, payload, summary, createdAt: new Date().toISOString(), syncState: 'pending', attempts: 0, actorId })
 }
 
-export async function enqueueOp(
-  kind: OutboxOpKind,
-  payload: unknown,
-  actorId: string,
-): Promise<OutboxRow> {
-  const row: OutboxRow = {
-    localSeq: 0, // auto
-    opId: newOpId(),
-    kind,
-    payload,
-    createdAt: new Date().toISOString(),
-    syncState: 'pending',
-    attempts: 0,
-    actorId,
+export const updateOp = (opId: string, change: Partial<OutboxRow>) => offlineDb.outbox.where('opId').equals(opId).modify(change)
+
+/** Entries this user made that are ready to upload, oldest first. */
+export async function pendingOps(actorId: string): Promise<OutboxRow[]> {
+  return (await offlineDb.outbox.where('actorId').equals(actorId).sortBy('localSeq')).filter((o) => o.syncState === 'pending')
+}
+
+/** After a crash or closed tab, uploads in progress are simply tried again. Their IDs make that safe. */
+export const recoverInterrupted = () => offlineDb.outbox.where('syncState').equals('syncing').modify({ syncState: 'pending' })
+
+export const discardOp = (opId: string) => offlineDb.outbox.where('opId').equals(opId).delete()
+
+export async function outboxCounts(): Promise<{ pending: number; failed: number; conflicts: number }> {
+  const count = (s: string) => offlineDb.outbox.where('syncState').equals(s).count()
+  const [pending, syncing, failed, conflicts] = await Promise.all([count('pending'), count('syncing'), count('failed'), count('conflict')])
+  return { pending: pending + syncing, failed, conflicts }
+}
+
+export async function cacheSet(key: string, value: unknown): Promise<void> {
+  try {
+    await offlineDb.cache.put({ key, value, updatedAt: new Date().toISOString() })
+  } catch {
+    /* storage unavailable or full: only the offline copy is missing */
   }
-  const localSeq = await offlineDb.outbox.add(row)
-  return { ...row, localSeq }
 }
 
-export async function pendingOps(): Promise<OutboxRow[]> {
-  return offlineDb.outbox.where('syncState').anyOf('pending', 'failed', 'conflict').sortBy('localSeq')
+export async function cacheGet<T>(key: string): Promise<{ value: T; updatedAt: string } | undefined> {
+  try {
+    const row = await offlineDb.cache.get(key)
+    return row && { value: row.value as T, updatedAt: row.updatedAt }
+  } catch {
+    return undefined
+  }
 }
 
-export async function pendingCount(): Promise<number> {
-  return offlineDb.outbox.where('syncState').anyOf('pending', 'syncing', 'failed').count()
-}
-
-export async function markOpSynced(opId: string, serverId?: string): Promise<void> {
-  await offlineDb.outbox.where('opId').equals(opId).modify({
-    syncState: 'synced',
-    serverId,
-    lastError: undefined,
-  })
-}
-
-export async function markOpFailed(opId: string, error: string): Promise<void> {
-  await offlineDb.outbox.where('opId').equals(opId).modify((row) => {
-    row.syncState = 'failed'
-    row.attempts += 1
-    row.lastError = error
-  })
-}
-
-export async function markOpConflict(opId: string, error: string): Promise<void> {
-  await offlineDb.outbox.where('opId').equals(opId).modify((row) => {
-    row.syncState = 'conflict'
-    row.attempts += 1
-    row.lastError = error
-  })
-}
-
-export async function resetOpForRetry(opId: string): Promise<void> {
-  await offlineDb.outbox.where('opId').equals(opId).modify({ syncState: 'pending', lastError: undefined })
-}
-
-export async function discardOp(opId: string): Promise<void> {
-  await offlineDb.outbox.where('opId').equals(opId).delete()
-}
-
-export async function cacheSet(key: string, value: unknown, provisional = false): Promise<void> {
-  await offlineDb.cache.put({ key, value, updatedAt: new Date().toISOString(), provisional })
-}
-
-export async function cacheGet<T>(key: string): Promise<T | undefined> {
-  const row = await offlineDb.cache.get(key)
-  return row?.value as T | undefined
-}
-
-export async function cacheMeta(): Promise<{ pending: number; conflicts: number; failed: number }> {
-  const [pending, conflicts, failed] = await Promise.all([
-    offlineDb.outbox.where('syncState').equals('pending').count(),
-    offlineDb.outbox.where('syncState').equals('conflict').count(),
-    offlineDb.outbox.where('syncState').equals('failed').count(),
-  ])
-  return { pending, conflicts, failed }
+export async function cacheClear(): Promise<void> {
+  try {
+    await offlineDb.cache.clear()
+  } catch {
+    /* nothing stored */
+  }
 }

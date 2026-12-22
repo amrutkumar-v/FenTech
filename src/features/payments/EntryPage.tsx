@@ -1,0 +1,215 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { Receipt } from 'lucide-react'
+import { getApi } from '@/api/provider'
+import { ApiError, errorMessage } from '@/api/errors'
+import type { AccountSummary, PaymentMethod, Transaction } from '@/domain/types'
+import { CustomerPicker } from '@/features/customers/CustomerPicker'
+import { useOfflineAction } from '@/offline/useOfflineAction'
+import { todayISO } from '@/lib/dates'
+import { DIGITAL_METHODS, FINANCE_TYPE_LABELS, formatINR, PAYMENT_METHOD_LABELS } from '@/lib/format'
+import { newId } from '@/lib/ids'
+import { d, readAmount } from '@/lib/money'
+import { OutstandingView } from '@/ui/Amount'
+import { Badge, StatusBadge } from '@/ui/Badge'
+import { Button, ButtonLink } from '@/ui/Button'
+import { Card, CardBody, Notice, PageHeader } from '@/ui/Card'
+import { Field, Input, MoneyInput, Segmented, Textarea } from '@/ui/Input'
+import { ConfirmDialog } from '@/ui/Modal'
+import { ErrorState, LoadingState } from '@/ui/States'
+import { AllocationEditor } from './AllocationEditor'
+import { allocationProblem, COMPONENTS, EMPTY_ALLOCATION, toAllocationLines } from './allocation'
+
+type Kind = 'receipt' | 'disbursement' | 'adjustment'
+
+const TEXT = {
+  receipt: { title: 'Record a payment', amount: 'Amount received (₹)', save: 'Save payment', done: 'Payment recorded', noun: 'Payment', split: 'What the payment is for' },
+  disbursement: { title: 'Record a disbursement', amount: 'Amount given (₹)', save: 'Save disbursement', done: 'Disbursement recorded', noun: 'Disbursement', split: '' },
+  adjustment: { title: 'Add a charge', amount: 'Amount charged (₹)', save: 'Add charge', done: 'Charge added', noun: 'Charge', split: 'What is being charged' },
+} as const
+
+const METHODS = (['cash', 'upi', 'bank_transfer', 'other'] as const).map((id) => ({ id, label: PAYMENT_METHOD_LABELS[id] }))
+const isOpen = (a: AccountSummary) => a.status !== 'closed' && a.status !== 'cancelled'
+
+function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountSummary; onAnother: () => void }) {
+  const t = TEXT[kind]
+  // One ID per form: a second tap or a retry after a lost answer is the same entry.
+  const [id] = useState(() => newId('txn'))
+  const [amount, setAmount] = useState(kind === 'disbursement' && !account.hasEntries ? account.disbursedAmount : '')
+  const [date, setDate] = useState(todayISO())
+  const [method, setMethod] = useState<(typeof METHODS)[number]['id']>('cash')
+  const [reference, setReference] = useState('')
+  const [notes, setNotes] = useState('')
+  const [allocation, setAllocation] = useState(EMPTY_ALLOCATION)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  const [duplicate, setDuplicate] = useState<string | null>(null)
+  const [saved, setSaved] = useState<Transaction | 'waiting' | null>(null)
+  const action = useOfflineAction('create_transaction')
+  const value = readAmount(amount)
+
+  async function save(confirmDuplicate: boolean) {
+    setFailure(null)
+    try {
+      const input = {
+        id, customerId: account.customerId, accountId: account.id, type: kind, amount: value!, date,
+        method: kind === 'adjustment' ? 'non_cash' as const : method, reference: reference.trim() || undefined, notes: notes.trim() || undefined,
+        allocation: kind === 'disbursement' ? undefined : toAllocationLines(allocation), confirmDuplicate: confirmDuplicate || undefined,
+      }
+      const res = await action.run(input, `${t.noun} of ${formatINR(value)} · ${account.customerName} · ${FINANCE_TYPE_LABELS[account.financeType]}`)
+      setSaved(res.pendingSync ? 'waiting' : res.data)
+      window.scrollTo(0, 0)
+    } catch (err) {
+      if (err instanceof ApiError && err.kind === 'conflict' && !confirmDuplicate && err.message.startsWith('Possible duplicate')) return setDuplicate(err.message)
+      setErrors(err instanceof ApiError ? err.fieldErrors ?? {} : {})
+      setFailure(errorMessage(err))
+    }
+    setDuplicate(null)
+  }
+
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    const found: Record<string, string> = {}
+    if (value === null || d(value).lte(0)) found.amount = 'Enter an amount above zero, with at most two decimals.'
+    if (!date) found.date = 'Choose a date.'
+    if (kind !== 'disbursement') {
+      const problem = allocationProblem(value, allocation)
+      if (problem) found.allocation = problem
+    }
+    if (kind === 'adjustment' && !notes.trim()) found.notes = 'Explain what this charge is for.'
+    if (kind !== 'adjustment' && DIGITAL_METHODS.includes(method) && !reference.trim()) found.reference = 'Enter the UPI or bank reference.'
+    setErrors(found)
+    if (Object.keys(found).length === 0) void save(false)
+  }
+
+  if (saved) {
+    const waiting = saved === 'waiting'
+    return (
+      <Card>
+        <CardBody className="space-y-4">
+          <Notice tone={waiting ? 'warning' : 'success'} title={waiting ? `${t.noun} saved on this device only` : t.done}>
+            {waiting
+              ? 'The server cannot be reached. The entry is sent automatically when the connection returns. Do not enter it again. A receipt is available after that.'
+              : <><span className="num">{formatINR(saved.amount)}</span> · {account.customerName} · {saved.receiptNo}</>}
+          </Notice>
+          <div className="flex flex-wrap gap-2">
+            {!waiting && <ButtonLink to={`/receipts/${saved.id}`} icon={<Receipt className="size-4" aria-hidden />}>Open receipt</ButtonLink>}
+            <ButtonLink to={`/accounts/${account.id}`} variant="secondary">Account</ButtonLink>
+            <Button variant="ghost" onClick={onAnother}>Record another</Button>
+          </div>
+        </CardBody>
+      </Card>
+    )
+  }
+
+  return (
+    <>
+      <Card>
+        <CardBody>
+          <form onSubmit={onSubmit} noValidate className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t.amount} htmlFor="amount" required error={errors.amount}
+                hint={kind === 'disbursement' ? 'All of it becomes principal.' : kind === 'adjustment' ? 'No money moves. The balance goes up.' : 'Part payments are fine.'}>
+                <MoneyInput id="amount" value={amount} onChange={setAmount} placeholder="0.00" />
+              </Field>
+              <Field label="Date" htmlFor="date" required error={errors.date}><Input id="date" type="date" max={todayISO()} min={account.startDate} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
+            </div>
+            {kind !== 'disbursement' && (
+              <AllocationEditor
+                title={t.split} amount={value} value={allocation} onChange={setAllocation} error={errors.allocation}
+                outstanding={kind === 'receipt' ? account.outstanding : undefined} parts={kind === 'receipt' ? COMPONENTS : ['interest', 'other']}
+              />
+            )}
+            {errors.allocation && <p role="alert" className="text-sm font-medium text-error">{errors.allocation}</p>}
+            {kind !== 'adjustment' && (
+              <div className="grid items-start gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5"><p className="text-sm font-medium">Paid by</p><Segmented label="Paid by" value={method} options={METHODS} onChange={setMethod} /></div>
+                {method !== 'cash' && (
+                  <Field label="Reference" htmlFor="reference" required={DIGITAL_METHODS.includes(method as PaymentMethod)} error={errors.reference} hint="UPI or bank reference number">
+                    <Input id="reference" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} />
+                  </Field>
+                )}
+              </div>
+            )}
+            <Field label={kind === 'adjustment' ? 'Reason' : 'Notes'} htmlFor="notes" required={kind === 'adjustment'} error={errors.notes} hint={kind === 'adjustment' ? 'Shown on the receipt and in the ledger' : 'Optional'}>
+              <Textarea id="notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            </Field>
+            {failure && <Notice tone="danger" title="Not saved">{failure}</Notice>}
+            <div className="flex flex-wrap gap-2">
+              <Button type="submit" loading={action.busy}>{t.save}</Button>
+              <ButtonLink to={`/accounts/${account.id}`} variant="secondary">Cancel</ButtonLink>
+            </div>
+          </form>
+        </CardBody>
+      </Card>
+      <ConfirmDialog open={!!duplicate} onClose={() => setDuplicate(null)} onConfirm={() => void save(true)} loading={action.busy} title="Is this a second payment?" confirmLabel="Yes, record both">
+        <p>{duplicate}</p>
+      </ConfirmDialog>
+    </>
+  )
+}
+
+export default function EntryPage({ kind }: { kind: Kind }) {
+  const [params, setParams] = useSearchParams()
+  const accountId = params.get('accountId')
+  const customerId = params.get('customerId')
+  const [round, setRound] = useState(0)
+
+  const account = useQuery({ queryKey: ['account', accountId], queryFn: () => getApi().getAccount(accountId!), enabled: !!accountId })
+  const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => getApi().getCustomer(customerId!), enabled: !!customerId && !accountId })
+  const choices = customer.data?.accounts.filter(isOpen) ?? []
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title={TEXT[kind].title} back={accountId ? { to: `/accounts/${accountId}`, label: 'Account' } : { to: '/collections', label: 'Collections' }} />
+      {accountId ? (
+        account.error ? <ErrorState message={errorMessage(account.error)} onRetry={() => void account.refetch()} />
+        : !account.data ? <LoadingState />
+        : !isOpen(account.data) ? <Notice tone="warning" title={`This account is ${account.data.status}`}>Nothing more can be entered. <Link className="underline" to={`/accounts/${accountId}`}>Open the account</Link></Notice>
+        : (
+          <div className="space-y-4">
+            <Card><CardBody>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <p className="font-semibold">{account.data.customerName}</p><Badge tone="accent">{FINANCE_TYPE_LABELS[account.data.financeType]}</Badge><StatusBadge status={account.data.status} />
+                <button type="button" className="ml-auto min-h-8 text-sm font-medium text-accent underline" onClick={() => setParams({})}>Change</button>
+              </div>
+              <OutstandingView outstanding={account.data.outstanding} />
+              {account.data.unpostedInterest && account.data.unpostedInterest !== '0.00' && kind === 'receipt' && (
+                <p className="mt-2 text-xs text-warning">{formatINR(account.data.unpostedInterest)} of interest is calculated but not posted. <Link className="underline" to={`/accounts/${accountId}`}>Post it first</Link> if this payment covers it.</p>
+              )}
+            </CardBody></Card>
+            <EntryForm key={round} kind={kind} account={account.data} onAnother={() => { setRound(round + 1); setParams({}) }} />
+          </div>
+        )
+      ) : customerId ? (
+        customer.error ? <ErrorState message={errorMessage(customer.error)} onRetry={() => void customer.refetch()} /> : !customer.data ? <LoadingState /> : (
+          <Card>
+            <CardBody>
+              <p className="mb-3 text-sm">Which account of <strong>{customer.data.name}</strong>? <button type="button" className="min-h-8 font-medium text-accent underline" onClick={() => setParams({})}>Another customer</button></p>
+              {choices.length === 0 ? <Notice tone="warning">This customer has no open account.</Notice> : (
+                <ul className="space-y-2">
+                  {choices.map((a) => (
+                    <li key={a.id}>
+                      <button type="button" onClick={() => setParams({ accountId: a.id })} className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg border border-border-base px-4 py-2 text-left hover:border-border-strong hover:bg-surface-hover">
+                        <span className="flex items-center gap-2 text-sm font-medium">{FINANCE_TYPE_LABELS[a.financeType]} <StatusBadge status={a.status} /></span>
+                        <span className="num text-sm">{formatINR(a.outstanding.total)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardBody>
+          </Card>
+        )
+      ) : (
+        <Card><CardBody>
+          <CustomerPicker onPick={(c) => {
+            const open = c.accounts.filter(isOpen)
+            setParams(open.length === 1 ? { accountId: open[0]!.id } : { customerId: c.id })
+          }} />
+        </CardBody></Card>
+      )}
+    </div>
+  )
+}

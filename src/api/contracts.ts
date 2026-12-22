@@ -1,5 +1,20 @@
 import type {
+  AccountLedger,
   AccountSummary,
+  AppMeta,
+  BusinessProfile,
+  ClosedAccountsReport,
+  CollectionsReport,
+  DashboardReport,
+  DeviceSession,
+  FinanceTypeReport,
+  InsightsReport,
+  IntegrityReport,
+  InterestCalculation,
+  InterestPolicy,
+  OutstandingBreakdown,
+  RecordSearchResult,
+  ScheduleReport,
   AgreementVersion,
   AuditEvent,
   BackupStatus,
@@ -27,7 +42,6 @@ import type {
   Receipt,
   RepaymentFrequency,
   Session,
-  SyncAck,
   Transaction,
   TransactionType,
   User,
@@ -63,6 +77,8 @@ export interface UpdateCustomerInput {
   status?: 'active' | 'inactive'
   photoFile?: File
   removePhoto?: boolean
+  /** updatedAt the form was opened with; a mismatch is reported as a conflict. */
+  baseUpdatedAt?: string
 }
 
 export interface CreateAccountInput {
@@ -77,6 +93,7 @@ export interface CreateAccountInput {
   rateValue: string
   rateUnit: RateUnit
   repaymentFrequency: RepaymentFrequency
+  interestPolicy: InterestPolicy | null
   agreementTerms: string
   notes?: string
   /** Required when collateralBacked (COL-001). */
@@ -94,8 +111,11 @@ export interface UpdateTermsInput {
   rateValue: string
   rateUnit: RateUnit
   repaymentFrequency: RepaymentFrequency
+  interestPolicy: InterestPolicy | null
   agreementTerms: string
   changedReason: string
+  /** Version the form was opened with; a mismatch is reported as a conflict. */
+  expectedVersionNo?: number
 }
 
 export interface CreateTransactionInput {
@@ -111,11 +131,35 @@ export interface CreateTransactionInput {
   notes?: string
   /** Manual allocation (PAY-005). Required for receipts. */
   allocation?: AllocationLine[]
+  /** Set only after the operator reviewed a possible duplicate. */
+  confirmDuplicate?: boolean
 }
 
 export interface ReverseTransactionInput {
+  /** Client-assigned stable ID of the reversal entry. */
+  id: string
   reason: string
   date: ISODate
+}
+
+export interface PostInterestInput {
+  id: string
+  asOf: ISODate
+  /** Amount shown to the operator; posting stops if it no longer matches. */
+  expectedAmount: Money
+}
+
+export interface ScheduleLineInput {
+  dueDate: ISODate
+  principal: Money
+  interest: Money
+  other: Money
+}
+
+export interface SaveScheduleInput {
+  id: string
+  lines: ScheduleLineInput[]
+  reason: string
 }
 
 export interface CreateExpenseInput {
@@ -175,8 +219,6 @@ export interface AuditQuery extends PageQuery {
 /* ------------------------------------------------------------------ */
 
 export interface ApiClient {
-  readonly mode: 'http' | 'mock'
-
   /* Auth */
   login(input: LoginInput): Promise<Session>
   logout(): Promise<void>
@@ -185,6 +227,12 @@ export interface ApiClient {
   /* Users / access (admin) */
   listUsers(): Promise<User[]>
   revokeOtherSessions(): Promise<void>
+  listSessions(): Promise<DeviceSession[]>
+  revokeSession(id: string): Promise<void>
+  changePassword(input: { currentPassword: string; newPassword: string }): Promise<void>
+  getMeta(): Promise<AppMeta>
+  getBusinessProfile(): Promise<BusinessProfile>
+  saveBusinessProfile(input: BusinessProfile): Promise<BusinessProfile>
 
   /* Customers (CUS-*) */
   listCustomers(q: CustomerQuery): Promise<Paged<CustomerSummary>>
@@ -201,11 +249,15 @@ export interface ApiClient {
   createAccount(input: CreateAccountInput): Promise<FinanceAccount>
   updateTerms(accountId: string, input: UpdateTermsInput): Promise<AgreementVersion>
   listTermsHistory(accountId: string): Promise<AgreementVersion[]>
-  closeAccount(accountId: string, note?: string): Promise<FinanceAccount>
-  /**
-   * Server-authoritative settlement preview. The frontend never invents
-   * interest/penalty math (INT-006); it only displays this.
-   */
+  closeAccount(accountId: string, input: { confirmAllDuesSettled: boolean; note?: string }): Promise<FinanceAccount>
+  /** Withdraw an account opened by mistake. Only possible while its ledger is empty. */
+  cancelAccount(accountId: string, reason: string): Promise<FinanceAccount>
+  getLedger(accountId: string): Promise<AccountLedger>
+  getInterest(accountId: string, asOf?: ISODate): Promise<InterestCalculation>
+  postInterest(accountId: string, input: PostInterestInput): Promise<Transaction>
+  getSchedule(accountId: string): Promise<DueItem[]>
+  saveSchedule(accountId: string, input: SaveScheduleInput): Promise<DueItem[]>
+  /** Settlement preview, or the retained final statement once closed (ACC-009). */
   getSettlement(accountId: string): Promise<SettlementPreview>
 
   /* Collateral (COL-*) */
@@ -230,6 +282,8 @@ export interface ApiClient {
   recordCashCount(date: ISODate, input: RecordCashCountInput): Promise<CashbookDay>
   listExpenses(q: ExpenseQuery): Promise<Paged<Expense>>
   createExpense(input: CreateExpenseInput): Promise<Expense>
+  /** Cancels an expense with a linked correction entry. Nothing is deleted. */
+  reverseExpense(id: string, input: ReverseTransactionInput): Promise<Expense>
 
   /* Reports (RPT-*) — every figure derived from recorded transactions. */
   getDailyReport(range: DateRange): Promise<DailyActivityReport>
@@ -238,48 +292,49 @@ export interface ApiClient {
   getOutstandingReport(q: { financeType?: FinanceType; status?: string }): Promise<OutstandingReport>
   getCustomerStatement(customerId: string, range?: DateRange): Promise<CustomerDetail>
 
+  getDashboard(range: DateRange): Promise<DashboardReport>
+  getCollectionsReport(range: DateRange, groupBy: 'day' | 'month'): Promise<CollectionsReport>
+  getFinanceTypeReport(range: DateRange): Promise<FinanceTypeReport>
+  getScheduleReport(q: { customerId?: string; status?: 'all' | 'overdue' | 'open' }): Promise<ScheduleReport>
+  getClosedAccountsReport(range: DateRange): Promise<ClosedAccountsReport>
+
+  /* Read-only assistance: fixed rules over recorded data, no AI service. */
+  getInsights(): Promise<InsightsReport>
+  searchRecords(question: string): Promise<RecordSearchResult>
+
   /* Receipts (PRN-*) */
   getReceipt(transactionId: string): Promise<Receipt>
-
-  /* Sync (SRS 7.2) — server acknowledges each op by opId (idempotent). */
-  syncOperations(
-    ops: { opId: string; kind: string; payload: unknown; createdAt: ISODateTime }[],
-  ): Promise<SyncAck[]>
 
   /* Backup status (7.3) */
   getBackupStatus(): Promise<BackupStatus>
   requestBackup(): Promise<BackupStatus>
+  runRestoreTest(): Promise<BackupStatus>
+  checkIntegrity(): Promise<IntegrityReport>
+  importLegacy(data: unknown): Promise<{ customers: number; accounts: number; transactions: number; expenses: number }>
 
   /* Audit */
   listAuditEvents(q: AuditQuery): Promise<Paged<AuditEvent>>
-
-  /* Photos */
-  getPhotoBlob(photoId: string): Promise<Blob>
 }
 
 export interface SettlementPreview {
   accountId: string
   generatedAt: ISODateTime
-  /** Component totals from RECORDED allocations — not an invented formula. */
-  outstanding: {
-    principal: Money
-    interest: Money
-    other: Money
-    total: Money
-  }
+  /** 'final' is the statement stored when the account was closed. */
+  status: 'preview' | 'final'
+  outstanding: OutstandingBreakdown
   disbursedTotal: Money
   receivedTotal: Money
+  received: { principal: Money; interest: Money; other: Money }
+  charged: { interest: Money; other: Money }
+  /** Interest from confirmed rules that still has to be posted. */
+  unpostedInterest: InterestCalculation
   canClose: boolean
-  /** Human-readable blockers, e.g. "Outstanding dues remain". */
+  /** What still prevents closure. */
   blockers: string[]
-  /**
-   * Set when the server can compute settlement amounts that are not merely
-   * sums of recorded allocations (approved interest rules, OD-001).
-   * Frontend displays it verbatim; it never recomputes.
-   */
-  serverComputed?: {
-    finalAmountDue: Money
-    explanation: string
-  }
+  /** Reminders that do not prevent closure. */
+  reminders: string[]
   terms: AgreementVersion
+  closedAt?: ISODate
+  closedBy?: string
+  note?: string
 }

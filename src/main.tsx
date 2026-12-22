@@ -7,9 +7,9 @@ import { router } from './app/router'
 import { AuthProvider, makeQueryClient } from '@/features/auth/AuthProvider'
 import { SyncProvider } from '@/offline/sync'
 import { ToastProvider } from '@/ui/Toast'
-import { applyStoredTheme } from '@/features/settings/theme'
+import { initTheme } from '@/features/settings/theme'
 
-applyStoredTheme()
+initTheme()
 
 const queryClient = makeQueryClient()
 

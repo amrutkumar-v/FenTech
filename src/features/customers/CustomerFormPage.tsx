@@ -1,280 +1,102 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useDeferredValue, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, AlertTriangle } from 'lucide-react'
 import { getApi } from '@/api/provider'
-import { newId } from '@/lib/ids'
-import { PageHeader, Card, CardBody } from '@/ui/Card'
-import { Button } from '@/ui/Button'
-import { Field, Input, Textarea } from '@/ui/Input'
-import { PhotoInput } from '@/ui/Photo'
-import { useToast } from '@/ui/Toast'
+import { ApiError, errorMessage } from '@/api/errors'
+import type { CustomerDetail } from '@/domain/types'
 import { useOfflineAction } from '@/offline/useOfflineAction'
-import { LoadingState, ErrorState } from '@/ui/States'
-import type { Customer } from '@/domain/types'
+import { newId } from '@/lib/ids'
+import { plural } from '@/lib/format'
+import { Button, ButtonLink } from '@/ui/Button'
+import { Card, CardBody, Notice, PageHeader } from '@/ui/Card'
+import { Check, Field, Input, Textarea } from '@/ui/Input'
+import { PhotoInput } from '@/ui/Photo'
+import { Loaded } from '@/ui/States'
+import { useToast } from '@/ui/Toast'
 
-export default function CustomerFormPage() {
-  const { id } = useParams()
-  const editing = Boolean(id)
+function CustomerForm({ customer }: { customer?: CustomerDetail }) {
   const navigate = useNavigate()
   const toast = useToast()
-
-  const existing = useQuery({
-    queryKey: ['customer', id],
-    queryFn: () => getApi().getCustomer(id!),
-    enabled: editing,
-  })
-
-  const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [address, setAddress] = useState('')
-  const [notes, setNotes] = useState('')
-  const [photo, setPhoto] = useState<File | null>(null)
+  const [id] = useState(() => customer?.id ?? newId('cus'))
+  const [base] = useState(customer?.updatedAt) // detects a change made by the other user meanwhile
+  const [form, setForm] = useState({ name: customer?.name ?? '', phone: customer?.phone ?? '', address: customer?.address ?? '', notes: customer?.notes ?? '' })
+  const [active, setActive] = useState(customer?.status !== 'inactive')
+  const [photo, setPhoto] = useState<File[]>([])
   const [removePhoto, setRemovePhoto] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [dupAck, setDupAck] = useState(false)
+  const [reviewed, setReviewed] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [failure, setFailure] = useState<string | null>(null)
+  const create = useOfflineAction('create_customer')
+  const update = useOfflineAction('update_customer')
+  const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
-  useEffect(() => {
-    if (existing.data) {
-      setName(existing.data.name)
-      setPhone(existing.data.phone)
-      setAddress(existing.data.address ?? '')
-      setNotes(existing.data.notes ?? '')
-    }
-  }, [existing.data])
-
-  // Duplicate check (CUS-004): warn — operator reviews before creating another profile.
-  const { data: dups } = useQuery({
-    queryKey: ['customer-dups', name, phone],
+  const name = useDeferredValue(form.name.trim())
+  const phone = useDeferredValue(form.phone.trim())
+  const twins = useQuery({
+    queryKey: ['customers', 'duplicates', name, phone],
     queryFn: () => getApi().findDuplicateCustomers(name, phone),
-    enabled: !editing && name.trim().length >= 3 && phone.replace(/\D/g, '').length >= 6,
+    enabled: name.length >= 3 || phone.replace(/\D/g, '').length >= 7,
+    select: (all) => all.filter((c) => c.id !== id),
   })
-  const duplicateCandidates = useMemo(
-    () => (dups ?? []).filter((c) => c.id !== id),
-    [dups, id],
-  )
-
-  const createAction = useOfflineAction<
-    { id: string; name: string; phone: string; address: string; notes: string; photoFile: File | null },
-    Customer
-  >({
-    kind: 'create_customer',
-    online: (input) =>
-      getApi().createCustomer({
-        id: input.id,
-        name: input.name,
-        phone: input.phone,
-        address: input.address || undefined,
-        notes: input.notes || undefined,
-        photoFile: input.photoFile ?? undefined,
-      }),
-    toPayload: (input) => input,
-    invalidate: [['customers']],
-  })
-
-  const updateAction = useOfflineAction<
-    { name: string; phone: string; address: string; notes: string; photoFile: File | null; removePhoto: boolean },
-    Customer
-  >({
-    kind: 'update_customer',
-    online: (input) =>
-      getApi().updateCustomer(id!, {
-        name: input.name,
-        phone: input.phone,
-        address: input.address || undefined,
-        notes: input.notes || undefined,
-        photoFile: input.photoFile ?? undefined,
-        removePhoto: input.removePhoto || undefined,
-      }),
-    toPayload: (input) => ({ id, ...input }),
-    invalidate: [['customers'], ['customer', id ?? '']],
-  })
-
-  function validate(): boolean {
-    const fe: Record<string, string> = {}
-    if (!name.trim()) fe.name = 'Customer name is required (CUS-001).'
-    if (!phone.trim()) fe.phone = 'Phone number is required (CUS-001, BR-001).'
-    else if (phone.replace(/\D/g, '').length < 10) fe.phone = 'Enter a valid phone number (at least 10 digits).'
-    setFieldErrors(fe)
-    return Object.keys(fe).length === 0
-  }
+  const similar = customer && form.name === customer.name && form.phone === customer.phone ? [] : twins.data ?? []
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
-    if (!validate()) return
+    const found: Record<string, string> = {}
+    if (!form.name.trim()) found.name = 'Enter the name.'
+    if (form.phone.replace(/\D/g, '').length < 7) found.phone = 'Enter a phone number.'
+    setErrors(found)
+    setFailure(null)
+    if (Object.keys(found).length > 0) return
     try {
-      if (editing) {
-        const res = await updateAction.run({ name, phone, address, notes, photoFile: photo, removePhoto })
-        toast.success(
-          res.pendingSync ? 'Customer saved on this device' : 'Customer updated',
-          res.pendingSync
-            ? 'This record is PENDING SYNC and is not yet confirmed by the central database.'
-            : undefined,
-        )
-        navigate(`/customers/${id}`)
-      } else {
-        const res = await createAction.run({
-          id: newId('cus'),
-          name,
-          phone,
-          address,
-          notes,
-          photoFile: photo,
-        })
-        toast.success(
-          res.pendingSync ? 'Customer saved on this device' : 'Customer created',
-          res.pendingSync
-            ? 'This record is PENDING SYNC and is not yet confirmed by the central database.'
-            : undefined,
-        )
-        navigate(res.data ? `/customers/${res.data.id}` : '/')
-      }
-    } catch {
-      /* error surfaced via action.error + toast below */
-      const err = createAction.error ?? updateAction.error
-      toast.error('Could not save customer', err?.message)
+      const fields = { name: form.name.trim(), phone: form.phone.trim(), address: form.address.trim(), notes: form.notes.trim(), photoFile: photo[0] }
+      const res = customer
+        ? await update.run({ customerId: id, ...fields, status: active ? 'active' : 'inactive', removePhoto: removePhoto || undefined, baseUpdatedAt: base }, `Changes to ${fields.name}`)
+        : await create.run({ id, ...fields }, `New customer ${fields.name}`)
+      if (res.pendingSync) toast.warning('Saved on this device only', 'It is sent when the connection returns.')
+      else toast.success(customer ? 'Customer updated' : 'Customer added')
+      navigate(res.pendingSync && !customer ? '/customers' : `/customers/${id}`)
+    } catch (err) {
+      setErrors(err instanceof ApiError ? err.fieldErrors ?? {} : {})
+      setFailure(errorMessage(err))
     }
   }
 
-  if (editing && existing.isLoading) return <LoadingState label="Loading customer…" />
-  if (editing && existing.error) {
-    return <ErrorState message={existing.error instanceof Error ? existing.error.message : 'Not found.'} />
-  }
-
   return (
-    <div className="max-w-2xl">
-      <PageHeader
-        title={editing ? 'Edit customer' : 'New customer'}
-        subtitle={editing ? undefined : 'Name and phone number are required. A photo is optional.'}
-        back={
-          <Link
-            to={editing ? `/customers/${id}` : '/customers'}
-            className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-text-primary"
-          >
-            <ArrowLeft className="size-3.5" aria-hidden /> Back
-          </Link>
-        }
-      />
+    <Card><CardBody>
+      <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name" htmlFor="name" required error={errors.name}><Input id="name" autoComplete="off" maxLength={120} value={form.name} onChange={set('name')} /></Field>
+          <Field label="Phone" htmlFor="phone" required error={errors.phone}><Input id="phone" type="tel" autoComplete="off" maxLength={30} value={form.phone} onChange={set('phone')} /></Field>
+        </div>
+        {similar.length > 0 && (
+          <Notice tone="warning" title="Is this customer already here?">
+            <ul className="mb-2">{similar.slice(0, 4).map((c) => <li key={c.id}><Link to={`/customers/${c.id}`} className="font-medium underline">{c.name}</Link> · {c.phone} · {plural(c.accounts.length, 'account')}</li>)}</ul>
+            <Check checked={reviewed} onChange={setReviewed}>No, this is a different person</Check>
+          </Notice>
+        )}
+        <Field label="Address" htmlFor="address" hint="Optional"><Input id="address" autoComplete="off" maxLength={500} value={form.address} onChange={set('address')} /></Field>
+        <Field label="Notes" htmlFor="notes" hint="Optional"><Textarea id="notes" maxLength={2000} value={form.notes} onChange={set('notes')} /></Field>
+        <PhotoInput label="Photo" hint="Optional" files={photo} onChange={setPhoto} />
+        {customer?.photo && photo.length === 0 && <Check checked={removePhoto} onChange={setRemovePhoto}>Remove the current photo</Check>}
+        {customer && <Check checked={active} onChange={setActive}>Active customer</Check>}
+        {failure && <Notice tone="danger" title="Not saved">{failure}</Notice>}
+        <div className="flex gap-2">
+          <Button type="submit" loading={create.busy || update.busy} disabled={similar.length > 0 && !reviewed}>{customer ? 'Save changes' : 'Add customer'}</Button>
+          <ButtonLink to={customer ? `/customers/${id}` : '/customers'} variant="secondary">Cancel</ButtonLink>
+        </div>
+      </form>
+    </CardBody></Card>
+  )
+}
 
-      <Card>
-        <CardBody>
-          <form onSubmit={onSubmit} noValidate className="space-y-4">
-            {!editing && duplicateCandidates.length > 0 && (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-950">
-                <div className="flex gap-2">
-                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-amber-400" aria-hidden />
-                  <div className="min-w-0 text-xs text-amber-900 dark:text-amber-200">
-                    <p className="font-semibold">Possible duplicate customer (CUS-004)</p>
-                    <ul className="mt-1.5 space-y-1">
-                      {duplicateCandidates.slice(0, 4).map((c) => (
-                        <li key={c.id}>
-                          <Link to={`/customers/${c.id}`} className="font-medium underline underline-offset-2">
-                            {c.name}
-                          </Link>{' '}
-                          · {c.phone} · {c.accounts.length} account(s)
-                        </li>
-                      ))}
-                    </ul>
-                    <label className="mt-2 flex items-center gap-2 font-medium">
-                      <input
-                        type="checkbox"
-                        checked={dupAck}
-                        onChange={(e) => setDupAck(e.target.checked)}
-                        className="size-4 rounded border-amber-400"
-                      />
-                      I reviewed these — still create a new profile
-                    </label>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <Field label="Full name" htmlFor="name" required error={fieldErrors.name}>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                invalid={!!fieldErrors.name}
-                autoComplete="off"
-                placeholder="e.g. Ramesh Kumar"
-              />
-            </Field>
-
-            <Field
-              label="Phone number"
-              htmlFor="phone"
-              required
-              error={fieldErrors.phone}
-              hint="Required. Used to identify the customer and avoid duplicates."
-            >
-              <Input
-                id="phone"
-                type="tel"
-                inputMode="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                invalid={!!fieldErrors.phone}
-                placeholder="+91 98765 43210"
-              />
-            </Field>
-
-            <Field label="Address" htmlFor="address" hint="Optional">
-              <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} />
-            </Field>
-
-            <Field label="Notes" htmlFor="notes" hint="Optional — anything worth remembering about this customer">
-              <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </Field>
-
-            <PhotoInput
-              label="Customer photo"
-              hint="Optional for all account types (COL-003). Photos are included in backup and recovery."
-              value={photo}
-              onChange={(f) => {
-                setPhoto(f)
-                if (f) setRemovePhoto(false)
-              }}
-            />
-
-            {editing && existing.data?.photo?.url && !photo && (
-              <div>
-                <p className="mb-1 text-xs font-medium text-text-muted">Current photo</p>
-                <div className="flex items-center gap-3">
-                  <img src={existing.data.photo.url} alt="Current customer" className="size-16 rounded-lg object-cover" />
-                  {!removePhoto && (
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setRemovePhoto(true)}>
-                      Remove photo
-                    </Button>
-                  )}
-                  {removePhoto && (
-                    <p className="text-xs text-text-secondary">
-                      Photo will be removed on save.{' '}
-                      <button type="button" className="underline" onClick={() => setRemovePhoto(false)}>
-                        Undo
-                      </button>
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div className="flex gap-2 pt-2">
-              <Button
-                type="submit"
-                loading={createAction.busy || updateAction.busy}
-                disabled={!editing && duplicateCandidates.length > 0 && !dupAck}
-              >
-                {editing ? 'Save changes' : 'Create customer'}
-              </Button>
-              <Link to={editing ? `/customers/${id}` : '/customers'}>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </Link>
-            </div>
-          </form>
-        </CardBody>
-      </Card>
+export default function CustomerFormPage() {
+  const { id } = useParams()
+  const query = useQuery({ queryKey: ['customer', id], queryFn: () => getApi().getCustomer(id!), enabled: !!id })
+  return (
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title={id ? 'Edit customer' : 'New customer'} back={id ? { to: `/customers/${id}`, label: 'Customer' } : { to: '/customers', label: 'Customers' }} />
+      {id ? <Loaded query={query}>{(c) => <CustomerForm customer={c} />}</Loaded> : <CustomerForm />}
     </div>
   )
 }

@@ -1,127 +1,56 @@
-import { useCallback, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useId, useMemo } from 'react'
 import { Camera, X } from 'lucide-react'
+import type { PhotoRef } from '@/domain/types'
 import { formatFileSize } from '@/lib/format'
 
-export function PhotoInput({
-  label,
-  hint,
-  error,
-  required,
-  value,
-  onChange,
-  disabled,
-}: {
-  label: string
-  hint?: string
-  error?: string
-  required?: boolean
-  value: File | null
-  onChange: (file: File | null) => void
-  disabled?: boolean
-}) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState<string | null>(null)
-
-  const handle = useCallback(
-    (e: ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0] ?? null
-      onChange(file)
-      if (preview) URL.revokeObjectURL(preview)
-      setPreview(file ? URL.createObjectURL(file) : null)
-    },
-    [onChange, preview],
-  )
-
-  const clear = useCallback(() => {
-    if (preview) URL.revokeObjectURL(preview)
-    setPreview(null)
-    onChange(null)
-    if (inputRef.current) inputRef.current.value = ''
-  }, [onChange, preview])
-
+function Preview({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const url = useMemo(() => URL.createObjectURL(file), [file])
+  useEffect(() => () => URL.revokeObjectURL(url), [url])
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-text-primary">
-        {label}
-        {required && (
-          <span className="ml-0.5 text-red-600 dark:text-red-400" aria-hidden>
-            *
-          </span>
-        )}
-      </span>
-      <div className="flex items-start gap-3">
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => inputRef.current?.click()}
-          className={`flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-dashed
-            ${error ? 'border-red-400' : 'border-border-strong'} bg-surface-sunken text-text-muted
-            hover:border-violet-500 hover:text-violet-600 disabled:opacity-60`}
-          aria-label={preview ? `Change ${label}` : `Add ${label}`}
-        >
-          {preview ? (
-            <img src={preview} alt="Selected" className="size-full object-cover" />
-          ) : (
-            <Camera className="size-6" aria-hidden />
-          )}
-        </button>
-        <div className="min-w-0 flex-1 text-xs text-text-muted">
-          {hint && <p>{hint}</p>}
-          {value && (
-            <p className="mt-1 text-text-secondary">
-              {value.name} · {formatFileSize(value.size)}
-              <button
-                type="button"
-                onClick={clear}
-                className="ml-2 inline-flex items-center gap-0.5 font-medium text-red-600 hover:underline dark:text-red-400"
-              >
-                <X className="size-3" aria-hidden /> Remove
-              </button>
-            </p>
-          )}
-          {error && <p className="mt-1 font-medium text-red-600 dark:text-red-400">{error}</p>}
-        </div>
-      </div>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        onChange={handle}
-        disabled={disabled}
-      />
+    <li className="flex items-center gap-3 text-xs text-text-secondary">
+      <img src={url} alt="" className="size-14 rounded-md border border-border-base object-cover" />
+      <span className="min-w-0 flex-1 truncate">{file.name} · {formatFileSize(file.size)}</span>
+      <button type="button" onClick={onRemove} aria-label={`Remove ${file.name}`} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-medium text-error hover:bg-error-soft">
+        <X className="size-3.5" aria-hidden /> Remove
+      </button>
+    </li>
+  )
+}
+
+export function PhotoInput({ label, hint, error, required, files, onChange, multiple }: {
+  label: string; hint?: string; error?: string; required?: boolean; files: File[]; onChange: (files: File[]) => void; multiple?: boolean
+}) {
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="text-sm font-medium text-text-primary">{label}{required && <span className="ml-0.5 text-error" aria-hidden>*</span>}</span>
+      <label
+        htmlFor={id}
+        className={`flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed px-4 py-3 text-sm text-text-secondary hover:bg-surface-hover focus-within:ring-2 focus-within:ring-accent ${error ? 'border-error' : 'border-border-strong'}`}
+      >
+        <Camera className="size-4" aria-hidden /> {files.length && !multiple ? 'Choose another photo' : multiple ? 'Add photos' : 'Choose or take a photo'}
+        <input
+          id={id} type="file" accept="image/jpeg,image/png,image/webp" multiple={multiple} className="sr-only" aria-invalid={!!error}
+          onChange={(e) => {
+            const picked = Array.from(e.target.files ?? [])
+            e.target.value = ''
+            if (picked.length) onChange(multiple ? [...files, ...picked] : picked)
+          }}
+        />
+      </label>
+      {files.length > 0 && <ul className="space-y-2">{files.map((f, i) => <Preview key={`${f.name}-${f.lastModified}-${i}`} file={f} onRemove={() => onChange(files.filter((_, n) => n !== i))} />)}</ul>}
+      {error ? <p className="text-xs font-medium text-error" role="alert">{error}</p> : hint && <p className="text-xs text-text-muted">{hint}</p>}
     </div>
   )
 }
 
-export function PhotoGallery({
-  photos,
-  emptyLabel = 'No photos',
-}: {
-  photos: { id: string; url: string; fileName: string; pendingSync?: boolean }[]
-  emptyLabel?: string
-}) {
-  if (photos.length === 0) {
-    return <p className="text-xs text-text-muted">{emptyLabel}</p>
-  }
+export function PhotoGallery({ photos, emptyLabel = 'No photos' }: { photos: PhotoRef[]; emptyLabel?: string }) {
+  if (photos.length === 0) return <p className="text-xs text-text-muted">{emptyLabel}</p>
   return (
     <div className="flex flex-wrap gap-2">
       {photos.map((p) => (
-        <a
-          key={p.id}
-          href={p.url || undefined}
-          target="_blank"
-          rel="noreferrer"
-          className="group relative block size-24 overflow-hidden rounded-lg border border-border-base bg-surface-sunken"
-        >
-          {p.url ? (
-            <img src={p.url} alt={p.fileName} className="size-full object-cover" loading="lazy" />
-          ) : (
-            <span className="flex size-full items-center justify-center text-[10px] text-text-muted">
-              {p.pendingSync ? 'Pending sync' : 'Unavailable'}
-            </span>
-          )}
+        <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="block size-20 overflow-hidden rounded-lg border border-border-base bg-surface-sunken hover:border-border-strong">
+          <img src={p.url} alt={p.fileName} className="size-full object-cover" loading="lazy" />
         </a>
       ))}
     </div>

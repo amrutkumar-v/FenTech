@@ -1,275 +1,175 @@
-import { NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import {
-  LayoutDashboard,
-  Users,
-  CalendarClock,
-  BookOpen,
-  Wallet,
-  FileBarChart,
-  Settings,
-  Wifi,
-  WifiOff,
-  RefreshCw,
-  LogOut,
-  Menu,
-  X,
-  CloudUpload,
-  ShieldAlert,
-  AlertCircle,
-} from 'lucide-react'
-import { useState } from 'react'
-import { useAuth } from '@/features/auth/AuthProvider'
-import { useSync } from '@/offline/sync'
-import { isMockMode } from '@/api/provider'
-import { Badge } from '@/ui/Badge'
-import { Button } from '@/ui/Button'
-import { Card } from '@/ui/Card'
-import { ThemeSwitcher } from '@/ui/ThemeSwitcher'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { pendingCount } from '@/offline/db'
+import {
+  BookOpen, CalendarClock, CloudUpload, FileBarChart, Gem, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, Plus, Search, Settings, Sun, Users, Wallet, WifiOff, X,
+} from 'lucide-react'
+import { getApi } from '@/api/provider'
+import { useStaleSince } from '@/api/connection'
+import { useAuth } from '@/features/auth/AuthProvider'
+import { SessionExpiredDialog } from '@/features/auth/LoginPage'
+import { applyTheme } from '@/features/settings/theme'
+import { useSync } from '@/offline/sync'
+import { formatDateTime } from '@/lib/dates'
+import { ButtonLink, IconButton } from '@/ui/Button'
+import { Input } from '@/ui/Input'
+import { LoadingState } from '@/ui/States'
+import { useToast } from '@/ui/Toast'
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/customers', label: 'Customers', icon: Users },
   { to: '/collections', label: 'Collections', icon: CalendarClock },
   { to: '/cashbook', label: 'Cashbook', icon: Wallet },
-  { to: '/transactions', label: 'Ledger', icon: BookOpen },
+  { to: '/transactions', label: 'Transactions', icon: BookOpen },
+  { to: '/collateral', label: 'Collateral', icon: Gem },
   { to: '/reports', label: 'Reports', icon: FileBarChart },
+  { to: '/insights', label: 'Insights', icon: Lightbulb },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
 
-const MOBILE_NAV = NAV.slice(0, 5)
-
-export function AppLayout() {
-  const { user, logout, can } = useAuth()
-  const { status, flush } = useSync()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const [drawer, setDrawer] = useState(false)
-
-  const { data: pendingOpsCount } = useQuery({
-    queryKey: ['sync-badge'],
-    queryFn: () => pendingCount(),
-    refetchInterval: 15000,
-  })
-
-  const showPending = (pendingOpsCount ?? 0) > 0 || status.conflicts > 0
-
+function Logo() {
   return (
-    <div className="flex min-h-full bg-surface-sunken">
-      {/* Desktop sidebar */}
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border-base bg-surface-raised lg:flex">
-        <div className="flex h-14 items-center gap-2 border-b border-border-base px-4">
-          <span className="flex size-7 items-center justify-center rounded-lg bg-violet-600 text-xs font-bold text-white shadow-violet">
-            ₹
-          </span>
-          <span className="text-sm font-semibold tracking-tight text-violet-100 dark:text-violet-200">Finance System</span>
-        </div>
-        <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Main">
-          {NAV.filter((item) => item.to !== '/settings' || can('settings:self')).map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium touch-ready transition-all duration-200
-                ${isActive ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20 shadow-sm' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary dark:hover:bg-surface-elevated dark:hover:text-text-primary'}`
-              }
-            >
-              <item.icon className="size-4" aria-hidden />
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="border-t border-border-base p-3">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-text-primary">{user?.name}</p>
-              <p className="text-[11px] capitalize text-text-muted">{user?.role}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void logout().then(() => navigate('/login'))}
-              aria-label="Sign out"
-              title="Sign out"
-              className="rounded-lg p-1.5 text-text-muted hover:bg-surface-hover hover:text-text-primary transition-colors"
-            >
-              <LogOut className="size-4" aria-hidden />
-            </button>
-          </div>
-        </div>
-      </aside>
+    <Link to="/" className="flex items-center gap-2.5 text-sm font-semibold tracking-tight">
+      <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-white" aria-hidden>₹</span> Finance System
+    </Link>
+  )
+}
 
-      {/* Mobile drawer */}
-      {drawer && (
-        <div className="no-print fixed inset-0 z-40 lg:hidden">
-          <div className="absolute inset-0 bg-surface/60 backdrop-blur-sm" onClick={() => setDrawer(false)} aria-hidden />
-          <div className="absolute inset-y-0 left-0 w-64 bg-surface-raised p-3 shadow-xl">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="flex items-center gap-2">
-                <span className="flex size-6 items-center justify-center rounded-lg bg-violet-600 text-[10px] font-bold text-white shadow-violet">
-                  ₹
-                </span>
-                <span className="text-sm font-semibold tracking-tight text-text-primary">Finance System</span>
-              </span>
-              <button type="button" onClick={() => setDrawer(false)} aria-label="Close menu" className="rounded-lg p-1">
-                <X className="size-5" aria-hidden />
-              </button>
-            </div>
-            <nav className="space-y-0.5" aria-label="Mobile main">
-              {NAV.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={() => setDrawer(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-2.5 rounded-lg px-3 py-3 text-sm font-medium touch-ready transition-all duration-200
-                    ${isActive ? 'bg-violet-500/10 text-violet-400 border border-violet-500/20' : 'text-text-secondary hover:bg-surface-hover dark:hover:bg-surface-elevated'}`
-                  }
-                >
-                  <item.icon className="size-4" aria-hidden />
-                  {item.label}
-                </NavLink>
-              ))}
-            </nav>
-            <button
-              type="button"
-              onClick={() => void logout().then(() => navigate('/login'))}
-              className="mt-4 flex w-full items-center gap-2 rounded-lg px-3 py-3 text-sm font-medium touch-ready text-text-secondary hover:bg-surface-hover transition-all duration-200"
-            >
-              <LogOut className="size-4" aria-hidden /> Sign out
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Main column */}
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-60">
-        <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border-base bg-surface-raised/80 px-3 backdrop-blur-sm sm:px-4">
-          <button
-            type="button"
-            onClick={() => setDrawer(true)}
-            aria-label="Open menu"
-            className="rounded-lg p-2 touch-ready text-text-secondary hover:bg-surface-hover hover:text-text-primary transition-all duration-200 lg:hidden"
-          >
-            <Menu className="size-5" aria-hidden />
-          </button>
-          <div className="min-w-0 flex-1" />
-
-          <ThemeSwitcher />
-
-          {/* Connectivity + sync */}
-          <div className="flex items-center gap-1.5">
-            {status.connectivity === 'offline' ? (
-              <Badge tone="danger" title="No internet connection. New records are saved on this device only.">
-                <WifiOff className="size-3" aria-hidden /> Offline
-              </Badge>
-            ) : (
-              <Badge tone="success" title="Connected">
-                <Wifi className="size-3" aria-hidden /> Online
-              </Badge>
-            )}
-            {showPending && (
-              <button
-                type="button"
-                onClick={() => navigate('/settings/sync')}
-                title="Open sync status"
-                className="rounded-lg p-2 touch-ready transition-all duration-200"
-              >
-                <Badge tone={status.conflicts > 0 ? 'warning' : 'pending'}>
-                  <CloudUpload className="size-3" aria-hidden />
-                  {(pendingOpsCount ?? 0) > 0 ? `${pendingOpsCount} pending` : 'Conflicts'}
-                </Badge>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => void flush()}
-              disabled={status.syncing || status.connectivity === 'offline'}
-              aria-label="Sync now"
-              title="Sync now"
-              className="rounded-lg p-2 touch-ready text-text-muted hover:bg-surface-hover hover:text-text-primary disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200"
-            >
-              <RefreshCw className={`size-4 ${status.syncing ? 'animate-spin' : ''}`} aria-hidden />
-            </button>
-          </div>
-        </header>
-
-        {isMockMode() && (
-          <div className="no-print flex items-center gap-2 border-b border-violet-500/20 bg-violet-500/10 px-3 py-1.5 text-[11px] font-medium text-violet-300 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300 sm:px-4">
-            <ShieldAlert className="size-3.5 shrink-0" aria-hidden />
-            MOCK MODE — using in-browser demo fixtures, not a real backend. Do not enter real financial data.
-          </div>
-        )}
-
-        <main
-          key={location.pathname}
-          className="mx-auto w-full max-w-6xl flex-1 px-3 pb-24 pt-4 animate-fade-in sm:px-4 sm:pt-6 lg:pb-8"
+function Nav({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto p-3">
+      {NAV.map((item) => (
+        <NavLink
+          key={item.to} to={item.to} end={item.to === '/'} onClick={onNavigate}
+          className={({ isActive }) => `flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${isActive ? 'bg-accent-soft text-accent' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
         >
-          <Outlet />
-        </main>
+          <item.icon className="size-4" aria-hidden /> {item.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+}
 
-        {/* Mobile bottom nav */}
-        <nav
-          className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-border-base bg-surface-raised pb-[env(safe-area-inset-bottom)] lg:hidden"
-          aria-label="Bottom navigation"
-        >
-          {MOBILE_NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium
-                ${isActive ? 'text-violet-400 dark:text-violet-400' : 'text-text-muted'}`
-              }
-            >
-              <item.icon className="size-5" aria-hidden />
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+function UserBox() {
+  const { user, logout } = useAuth()
+  const { status } = useSync()
+  const toast = useToast()
+  const waiting = status.pending + status.failed + status.conflicts
+  return (
+    <div className="flex items-center justify-between gap-2 border-t border-border-base p-3">
+      <div className="min-w-0 px-1">
+        <p className="truncate text-sm font-medium">{user?.name}</p>
+        <p className="text-xs text-text-muted">{user?.role === 'admin' ? 'Administrator' : 'Operator'}</p>
       </div>
+      <IconButton label="Sign out" onClick={() => {
+        if (waiting > 0 && !window.confirm('Some entries on this device are not on the server yet. They stay here and are sent the next time you sign in on this device. Sign out?')) return
+        logout().catch((err: unknown) => toast.error('Still signed in', err))
+      }}>
+        <LogOut className="size-4" aria-hidden />
+      </IconButton>
     </div>
   )
 }
 
-export function RequireAuth({ children }: { children?: React.ReactNode }) {
-  const { session, loading, authError, clearAuthError } = useAuth()
+function SearchBox() {
   const navigate = useNavigate()
+  const [q, setQ] = useState('')
+  return (
+    <form role="search" className="relative min-w-0 max-w-md flex-1" onSubmit={(e: FormEvent) => {
+      e.preventDefault()
+      if (q.trim()) navigate(`/insights?q=${encodeURIComponent(q.trim())}`)
+    }}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden />
+      <Input type="search" aria-label="Search records" placeholder="Search, e.g. overdue gold" value={q} onChange={(e) => setQ(e.target.value)} className="py-2 pl-9" />
+    </form>
+  )
+}
+
+export function AppLayout() {
+  const { status } = useSync()
+  const stale = useStaleSince()
   const location = useLocation()
-  if (loading) {
-    return (
-      <div className="flex min-h-full items-center justify-center bg-surface-sunken">
-        <span className="inline-block size-6 animate-spin rounded-full border-2 border-border-strong border-t-violet-500" aria-hidden />
-        <span className="sr-only">Checking session…</span>
-      </div>
-    )
-  }
-  if (!session) {
-    if (authError) {
-      return (
-        <div className="flex min-h-full items-center justify-center bg-surface-sunken px-6">
-          <Card className="w-full max-w-md p-0">
-            <div className="bg-surface-raised p-6">
-              <div className="flex items-center gap-3 mb-3">
-                <AlertCircle className="size-6 text-error" aria-hidden />
-                <h2 className="text-sm font-semibold text-text-primary">Session expired</h2>
-              </div>
-              <p className="text-sm text-text-secondary mb-5">{authError}</p>
-              <Button variant="primary" size="lg" className="w-full" onClick={() => {
-                clearAuthError()
-                navigate('/login', { state: { from: location.pathname + location.search }, replace: true })
-              }}>
-                Sign in again
-              </Button>
-            </div>
-          </Card>
+  const [drawer, setDrawer] = useState(false)
+  const main = useRef<HTMLElement>(null)
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => getApi().getMeta(), staleTime: Infinity })
+  const waiting = status.pending + status.failed + status.conflicts
+
+  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
+  useEffect(() => {
+    if (!drawer) return
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [drawer])
+
+  return (
+    <div className="min-h-full">
+      <a href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus() }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-white">Skip to content</a>
+
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border-base bg-surface-raised lg:flex">
+        <div className="flex h-14 items-center px-5"><Logo /></div>
+        <Nav />
+        <UserBox />
+      </aside>
+
+      {drawer && (
+        <div className="no-print fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} aria-hidden />
+          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-surface-raised shadow-pop">
+            <div className="flex h-14 items-center justify-between pl-5 pr-2"><Logo /><IconButton autoFocus label="Close menu" onClick={() => setDrawer(false)}><X className="size-5" aria-hidden /></IconButton></div>
+            <Nav onNavigate={() => setDrawer(false)} />
+            <UserBox />
+          </div>
         </div>
-      )
-    }
-    return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
-  }
-  return <>{children}</>
+      )}
+
+      <div className="lg:pl-60 print:pl-0">
+        <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b border-border-base bg-surface px-3 sm:gap-2 sm:px-6">
+          <IconButton label="Open menu" className="lg:hidden" onClick={() => setDrawer(true)}><Menu className="size-5" aria-hidden /></IconButton>
+          <SearchBox />
+          <div className="ml-auto flex items-center gap-1.5">
+            {waiting > 0 && (
+              <Link to="/settings/sync" className={`inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ${status.failed + status.conflicts > 0 ? 'bg-error-soft text-error' : 'bg-warning-soft text-warning'}`}>
+                <CloudUpload className="size-4" aria-hidden /> {waiting}<span className="hidden sm:inline">{status.failed + status.conflicts > 0 ? 'need attention' : 'not uploaded'}</span>
+              </Link>
+            )}
+            <IconButton label="Switch between light and dark" onClick={() => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}>
+              <Sun className="hidden size-4 dark:block" aria-hidden /><Moon className="size-4 dark:hidden" aria-hidden />
+            </IconButton>
+            <ButtonLink to="/payments/receipt" size="sm" icon={<Plus className="size-4" aria-hidden />}>Payment</ButtonLink>
+          </div>
+        </header>
+
+        {meta.data?.demo && <p className="no-print bg-ice-soft px-4 py-1.5 text-center text-xs font-medium text-ice">Demonstration with invented records. Do not enter real customers here.</p>}
+        {!status.online && (
+          <p role="status" className="no-print flex items-center justify-center gap-2 bg-warning-soft px-4 py-1.5 text-center text-xs font-medium text-warning">
+            <WifiOff className="size-3.5 shrink-0" aria-hidden />
+            <span>No connection to the server. Payments and other entries are kept on this device and sent later.{stale && ` Lists and balances are from ${formatDateTime(stale)}.`}</span>
+          </p>
+        )}
+
+        <main ref={main} id="main" tabIndex={-1} className="print-flat mx-auto w-full max-w-6xl animate-fade-in px-4 pb-24 pt-5 outline-none sm:px-6 sm:pt-6 lg:pb-12" key={location.pathname}>
+          <Outlet />
+        </main>
+      </div>
+
+      <nav aria-label="Shortcuts" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-border-base bg-surface-raised pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {NAV.slice(0, 5).map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-text-muted'}`}>
+            <item.icon className="size-5" aria-hidden /> {item.label}
+          </NavLink>
+        ))}
+      </nav>
+      <SessionExpiredDialog />
+    </div>
+  )
+}
+
+export function RequireAuth() {
+  const { session, loading } = useAuth()
+  const location = useLocation()
+  if (loading) return <LoadingState label="Checking your session…" />
+  if (!session) return <Navigate to="/login" state={{ from: location.pathname + location.search }} replace />
+  return <AppLayout />
 }

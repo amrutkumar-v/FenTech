@@ -1,41 +1,28 @@
-import { lazy, Suspense } from 'react'
-import { createBrowserRouter, Navigate } from 'react-router-dom'
-import { AppLayout, RequireAuth } from './AppLayout'
+import { lazy, Suspense, type ComponentType } from 'react'
+import { createBrowserRouter, isRouteErrorResponse, useRouteError, type RouteObject } from 'react-router-dom'
 import { LoginPage } from '@/features/auth/LoginPage'
-import { LoadingState } from '@/ui/States'
+import { Button, ButtonLink } from '@/ui/Button'
+import { EmptyState, ErrorState, LoadingState } from '@/ui/States'
+import { RequireAuth } from './AppLayout'
 
-const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'))
-const CustomersPage = lazy(() => import('@/features/customers/CustomersPage'))
-const CustomerFormPage = lazy(() => import('@/features/customers/CustomerFormPage'))
-const CustomerProfilePage = lazy(() => import('@/features/customers/CustomerProfilePage'))
-const AccountFormPage = lazy(() => import('@/features/accounts/AccountFormPage'))
-const AccountDetailPage = lazy(() => import('@/features/accounts/AccountDetailPage'))
-const TermsFormPage = lazy(() => import('@/features/accounts/TermsFormPage'))
-const CloseAccountPage = lazy(() => import('@/features/accounts/CloseAccountPage'))
-const CollateralRegisterPage = lazy(() => import('@/features/collateral/CollateralRegisterPage'))
-const RecordPaymentPage = lazy(() => import('@/features/payments/RecordPaymentPage'))
-const RecordDisbursementPage = lazy(() => import('@/features/payments/RecordDisbursementPage'))
-const ReceiptPage = lazy(() => import('@/features/receipts/ReceiptPage'))
-const TransactionsPage = lazy(() => import('@/features/transactions/TransactionsPage'))
-const CollectionsPage = lazy(() => import('@/features/collections/CollectionsPage'))
-const CashbookPage = lazy(() => import('@/features/cashbook/CashbookPage'))
-const ReportsHubPage = lazy(() => import('@/features/reports/ReportsHubPage'))
-const DailyReportPage = lazy(() => import('@/features/reports/DailyReportPage'))
-const WeeklyReportPage = lazy(() => import('@/features/reports/WeeklyReportPage'))
-const MonthlyReportPage = lazy(() => import('@/features/reports/MonthlyReportPage'))
-const OutstandingReportPage = lazy(() => import('@/features/reports/OutstandingReportPage'))
-const CustomerStatementPage = lazy(() => import('@/features/reports/CustomerStatementPage'))
-const AuditReportPage = lazy(() => import('@/features/reports/AuditReportPage'))
-const BackupReportPage = lazy(() => import('@/features/reports/BackupReportPage'))
-const SettingsPage = lazy(() => import('@/features/settings/SettingsPage'))
-const UsersSettingsPage = lazy(() => import('@/features/settings/UsersSettingsPage'))
-const SyncSettingsPage = lazy(() => import('@/features/settings/SyncSettingsPage'))
-const BackupSettingsPage = lazy(() => import('@/features/settings/BackupSettingsPage'))
-const AppearanceSettingsPage = lazy(() => import('@/features/settings/AppearanceSettingsPage'))
+/** Pages load on demand; `props` select a variant of a shared page. */
+function page(path: string, load: () => Promise<{ default: ComponentType<never> }>, props?: { kind: 'receipt' | 'disbursement' | 'adjustment' } | { overdue: true }): RouteObject {
+  const Page = lazy(load as () => Promise<{ default: ComponentType<object> }>)
+  return { path, element: <Suspense fallback={<LoadingState />}><Page {...props} /></Suspense> }
+}
+const activity = () => import('@/features/reports/ActivityReports')
+const accounts = () => import('@/features/reports/AccountReports')
+const entry = () => import('@/features/payments/EntryPage')
 
-function Lazy({ children }: { children: React.ReactNode }) {
+function RouteError() {
+  const error = useRouteError()
+  const updated = error instanceof Error && /dynamically imported|module script/i.test(error.message)
+  if (isRouteErrorResponse(error) && error.status === 404) return <EmptyState title="Page not found" action={<ButtonLink to="/">Dashboard</ButtonLink>} />
   return (
-    <Suspense fallback={<LoadingState />}>{children}</Suspense>
+    <div>
+      <ErrorState title={updated ? 'This page could not be opened' : 'This page has a problem'} message={updated ? 'The connection is missing or the app was updated.' : 'Your saved records are not affected.'} />
+      <div className="flex justify-center"><Button onClick={() => window.location.reload()}>Reload</Button></div>
+    </div>
   )
 }
 
@@ -43,42 +30,47 @@ export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
     path: '/',
-    element: (
-      <RequireAuth>
-        <AppLayout />
-      </RequireAuth>
-    ),
-    children: [
-      { index: true, element: <Lazy><DashboardPage /></Lazy> },
-      { path: 'customers', element: <Lazy><CustomersPage /></Lazy> },
-      { path: 'customers/new', element: <Lazy><CustomerFormPage /></Lazy> },
-      { path: 'customers/:id', element: <Lazy><CustomerProfilePage /></Lazy> },
-      { path: 'customers/:id/edit', element: <Lazy><CustomerFormPage /></Lazy> },
-      { path: 'accounts/new', element: <Lazy><AccountFormPage /></Lazy> },
-      { path: 'accounts/:id', element: <Lazy><AccountDetailPage /></Lazy> },
-      { path: 'accounts/:id/terms', element: <Lazy><TermsFormPage /></Lazy> },
-      { path: 'accounts/:id/close', element: <Lazy><CloseAccountPage /></Lazy> },
-      { path: 'collateral', element: <Lazy><CollateralRegisterPage /></Lazy> },
-      { path: 'payments/receipt', element: <Lazy><RecordPaymentPage /></Lazy> },
-      { path: 'payments/disburse', element: <Lazy><RecordDisbursementPage /></Lazy> },
-      { path: 'receipts/:txnId', element: <Lazy><ReceiptPage /></Lazy> },
-      { path: 'transactions', element: <Lazy><TransactionsPage /></Lazy> },
-      { path: 'collections', element: <Lazy><CollectionsPage /></Lazy> },
-      { path: 'cashbook', element: <Lazy><CashbookPage /></Lazy> },
-      { path: 'reports', element: <Lazy><ReportsHubPage /></Lazy> },
-      { path: 'reports/daily', element: <Lazy><DailyReportPage /></Lazy> },
-      { path: 'reports/weekly', element: <Lazy><WeeklyReportPage /></Lazy> },
-      { path: 'reports/monthly', element: <Lazy><MonthlyReportPage /></Lazy> },
-      { path: 'reports/outstanding', element: <Lazy><OutstandingReportPage /></Lazy> },
-      { path: 'reports/customer/:id', element: <Lazy><CustomerStatementPage /></Lazy> },
-      { path: 'reports/audit', element: <Lazy><AuditReportPage /></Lazy> },
-      { path: 'reports/backup', element: <Lazy><BackupReportPage /></Lazy> },
-      { path: 'settings', element: <Lazy><SettingsPage /></Lazy> },
-      { path: 'settings/users', element: <Lazy><UsersSettingsPage /></Lazy> },
-      { path: 'settings/sync', element: <Lazy><SyncSettingsPage /></Lazy> },
-      { path: 'settings/backup', element: <Lazy><BackupSettingsPage /></Lazy> },
-      { path: 'settings/appearance', element: <Lazy><AppearanceSettingsPage /></Lazy> },
-      { path: '*', element: <Navigate to="/" replace /> },
-    ],
+    element: <RequireAuth />,
+    errorElement: <RouteError />,
+    children: [{
+      errorElement: <RouteError />,
+      children: [
+        page('', () => import('@/features/dashboard/DashboardPage')),
+        page('customers', () => import('@/features/customers/CustomersPage')),
+        page('customers/new', () => import('@/features/customers/CustomerFormPage')),
+        page('customers/:id', () => import('@/features/customers/CustomerProfilePage')),
+        page('customers/:id/edit', () => import('@/features/customers/CustomerFormPage')),
+        page('accounts/new', () => import('@/features/accounts/AccountFormPage')),
+        page('accounts/:id', () => import('@/features/accounts/AccountDetailPage')),
+        page('accounts/:id/terms', () => import('@/features/accounts/TermsFormPage')),
+        page('accounts/:id/schedule', () => import('@/features/accounts/SchedulePage')),
+        page('accounts/:id/close', () => import('@/features/accounts/CloseAccountPage')),
+        page('collateral', () => import('@/features/collateral/CollateralRegisterPage')),
+        page('payments/receipt', entry, { kind: 'receipt' }),
+        page('payments/disburse', entry, { kind: 'disbursement' }),
+        page('payments/charge', entry, { kind: 'adjustment' }),
+        page('receipts/:txnId', () => import('@/features/receipts/ReceiptPage')),
+        page('transactions', () => import('@/features/transactions/TransactionsPage')),
+        page('collections', () => import('@/features/collections/CollectionsPage')),
+        page('cashbook', () => import('@/features/cashbook/CashbookPage')),
+        page('insights', () => import('@/features/insights/InsightsPage')),
+        page('reports', () => import('@/features/reports/ReportsHubPage')),
+        page('reports/daily', () => activity().then((m) => ({ default: m.DailyReportPage }))),
+        page('reports/weekly', () => activity().then((m) => ({ default: m.WeeklyReportPage }))),
+        page('reports/monthly', () => activity().then((m) => ({ default: m.MonthlyReportPage }))),
+        page('reports/collections', () => activity().then((m) => ({ default: m.CollectionsReportPage }))),
+        page('reports/outstanding', () => accounts().then((m) => ({ default: m.OutstandingReportPage }))),
+        page('reports/finance-types', () => accounts().then((m) => ({ default: m.FinanceTypeReportPage }))),
+        page('reports/schedules', () => accounts().then((m) => ({ default: m.ScheduleReportPage }))),
+        page('reports/overdue', () => accounts().then((m) => ({ default: m.ScheduleReportPage })), { overdue: true }),
+        page('reports/closed', () => accounts().then((m) => ({ default: m.ClosedReportPage }))),
+        page('reports/customer', () => accounts().then((m) => ({ default: m.CustomerStatementPage }))),
+        page('reports/customer/:id', () => accounts().then((m) => ({ default: m.CustomerStatementPage }))),
+        page('reports/audit', () => import('@/features/reports/AuditReportPage')),
+        page('settings', () => import('@/features/settings/SettingsPage')),
+        page('settings/sync', () => import('@/features/settings/SyncSettingsPage')),
+        page('settings/data', () => import('@/features/settings/DataPage')),
+      ],
+    }],
   },
 ])

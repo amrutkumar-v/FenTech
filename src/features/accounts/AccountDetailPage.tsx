@@ -1,350 +1,161 @@
-import { useMemo } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Pencil, Receipt, Banknote, Printer, Lock } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Banknote, CalendarPlus, Pencil, Receipt } from 'lucide-react'
 import { getApi } from '@/api/provider'
-import { PageHeader, Card, CardHeader, CardBody, Stat } from '@/ui/Card'
-import { Button } from '@/ui/Button'
-import { Badge, StatusBadge, SyncBadge } from '@/ui/Badge'
-import { Amount, OutstandingBreakdownView } from '@/ui/Amount'
-import { LoadingState, ErrorState, EmptyState } from '@/ui/States'
-import { PhotoGallery } from '@/ui/Photo'
-import { formatDate, formatDateTime } from '@/lib/dates'
-import { PAYMENT_METHOD_LABELS, TRANSACTION_TYPE_LABELS, FINANCE_TYPE_LABELS } from '@/lib/format'
-import { addMoney, d } from '@/lib/money'
+import type { AccountSummary, LedgerRow } from '@/domain/types'
 import { useAuth } from '@/features/auth/AuthProvider'
-import type { Transaction } from '@/domain/types'
+import { ReportPage } from '@/features/reports/ReportPage'
+import { entryDescription, EntryName } from '@/features/transactions/columns'
+import { formatDate } from '@/lib/dates'
+import { FINANCE_TYPE_LABELS, formatINR, PAYMENT_METHOD_LABELS, plural } from '@/lib/format'
+import { addMoney } from '@/lib/money'
+import { OutstandingView } from '@/ui/Amount'
+import { StatusBadge } from '@/ui/Badge'
+import { Button, ButtonLink } from '@/ui/Button'
+import { Card, CardBody, CardHeader, Facts, Notice, Stat } from '@/ui/Card'
+import { Field, Input } from '@/ui/Input'
+import { ConfirmDialog } from '@/ui/Modal'
+import { PhotoGallery } from '@/ui/Photo'
+import { EmptyState, Loaded } from '@/ui/States'
+import { DataTable, toSheet, type Column } from '@/ui/Table'
+import { useToast } from '@/ui/Toast'
+import { dueColumns } from './dueColumns'
+import { InterestPanel } from './InterestPanel'
+import { BASIS_TEXT, describeRate, FREQUENCY_TEXT, PARTIAL_TEXT, ROUNDING_TEXT } from './TermsFields'
 
-interface LedgerRow {
-  txn: Transaction
-  principalDelta: string
-  interestDelta: string
-  otherDelta: string
-  runningPrincipal: string
-  runningInterest: string
-  runningOther: string
-  runningTotal: string
+export const LEDGER_COLUMNS: Column<LedgerRow>[] = [
+  { header: 'Date', type: 'date', value: (r) => r.transaction.date },
+  { header: 'Entry', value: (r) => entryDescription(r.transaction), render: (r) => <EntryName t={r.transaction} /> },
+  { header: 'Receipt', value: (r) => r.transaction.receiptNo, exportOnly: true },
+  { header: 'Method', value: (r) => PAYMENT_METHOD_LABELS[r.transaction.method] },
+  { header: 'Principal', type: 'money', value: (r) => r.transaction.effect.principal },
+  { header: 'Interest', type: 'money', value: (r) => r.transaction.effect.interest },
+  { header: 'Other', type: 'money', value: (r) => r.transaction.effect.other },
+  { header: 'Balance', type: 'money', value: (r) => r.balance.total, render: (r) => <strong>{formatINR(r.balance.total)}</strong> },
+]
+
+function CancelAccount({ account }: { account: AccountSummary }) {
+  const qc = useQueryClient()
+  const toast = useToast()
+  const [open, setOpen] = useState(false)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function run() {
+    setBusy(true)
+    try {
+      await getApi().cancelAccount(account.id, reason.trim())
+      toast.success('Account cancelled')
+      setOpen(false)
+      void qc.invalidateQueries()
+    } catch (err) {
+      toast.error('Not cancelled', err)
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <Button variant="ghost" size="sm" onClick={() => setOpen(true)}>Opened by mistake? Cancel it</Button>
+      <ConfirmDialog open={open} onClose={() => setOpen(false)} onConfirm={() => void run()} loading={busy} danger disabled={!reason.trim()} title="Cancel this account?" confirmLabel="Cancel account">
+        <p>Possible only while nothing has been recorded. The account stays in the audit trail.</p>
+        <Field label="Reason" htmlFor="cancel-reason" required><Input id="cancel-reason" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+      </ConfirmDialog>
+    </>
+  )
 }
 
 export default function AccountDetailPage() {
-  const { id } = useParams<{ id: string }>()
+  const { id = '' } = useParams()
   const { can } = useAuth()
-
-  const { data: account, isLoading, error, refetch } = useQuery({
-    queryKey: ['account', id],
-    queryFn: () => getApi().getAccount(id!),
-    enabled: !!id,
-  })
-
-  const { data: txns } = useQuery({
-    queryKey: ['transactions', 'account', id],
-    queryFn: () => getApi().listTransactions({ accountId: id, pageSize: 200 }),
-    enabled: !!id,
-  })
-
-  const { data: termsHistory } = useQuery({
-    queryKey: ['terms', id],
-    queryFn: () => getApi().listTermsHistory(id!),
-    enabled: !!id,
-  })
-
-  const { data: collaterals } = useQuery({
-    queryKey: ['collateral', 'account', id],
-    queryFn: () => getApi().listCollateral({ accountId: id }),
-    enabled: !!id,
-  })
-
-  const ledger = useMemo<LedgerRow[]>(() => {
-    const items = [...(txns?.items ?? [])].sort((a, b) => (a.datetime < b.datetime ? -1 : 1))
-    let rp = '0'
-    let ri = '0'
-    let ro = '0'
-    return items.map((txn) => {
-      // reversals carry negative allocation lines; treat type 'reversal' as opposite of its sign already baked in
-      const sign =
-        txn.type === 'disbursement' ? 1 : txn.type === 'reversal' ? -1 : txn.type === 'adjustment' ? 1 : -1
-      let pd = '0'
-      let id_ = '0'
-      let od = '0'
-      for (const line of txn.allocation) {
-        const signed = d(line.amount).times(sign).toString()
-        if (line.component === 'principal') pd = addMoney(pd, signed)
-        else if (line.component === 'interest') id_ = addMoney(id_, signed)
-        else od = addMoney(od, signed)
-      }
-      rp = addMoney(rp, pd)
-      ri = addMoney(ri, id_)
-      ro = addMoney(ro, od)
-      return {
-        txn,
-        principalDelta: pd,
-        interestDelta: id_,
-        otherDelta: od,
-        runningPrincipal: rp,
-        runningInterest: ri,
-        runningOther: ro,
-        runningTotal: addMoney(rp, ri, ro),
-      }
-    })
-  }, [txns])
-
-  if (isLoading) return <LoadingState label="Loading account…" />
-  if (error || !account) return <ErrorState message={error instanceof Error ? error.message : 'Account not found.'} onRetry={() => void refetch()} />
-
-  const a = account
-  const isOpen = a.status === 'active' || a.status === 'overdue'
+  const ledger = useQuery({ queryKey: ['ledger', id], queryFn: () => getApi().getLedger(id) })
+  const schedule = useQuery({ queryKey: ['schedule', id], queryFn: () => getApi().getSchedule(id) })
+  const terms = useQuery({ queryKey: ['terms', id], queryFn: () => getApi().listTermsHistory(id) })
+  const collateral = useQuery({ queryKey: ['collateral', 'account', id], queryFn: () => getApi().listCollateral({ accountId: id }) })
+  const a = ledger.data?.account
+  const open = !!a && a.status !== 'closed' && a.status !== 'cancelled'
+  const items = schedule.data ?? []
+  const planned = addMoney('0', ...items.map((i) => i.balanceAmount))
 
   return (
-    <div>
-      <PageHeader
-        back={
-          <Link to={`/customers/${a.customerId}`} className="inline-flex items-center gap-1 text-xs font-medium text-text-muted hover:text-text-primary">
-            <ArrowLeft className="size-3.5" aria-hidden /> {a.customerName}
-          </Link>
-        }
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            {FINANCE_TYPE_LABELS[a.financeType]} account
-            <StatusBadge status={a.status} />
-            <SyncBadge state={a.syncState} />
-          </span>
-        }
-        subtitle={`Account ${a.id} · started ${formatDate(a.startDate)} · ${a.customerName} (${a.customerPhone})`}
-        actions={
-          <>
-            <Button variant="outline" size="sm" icon={<Printer className="size-3.5" aria-hidden />} onClick={() => window.print()}>
-              Print
-            </Button>
-            {can('transactions:record') && isOpen && (
-              <Link to={`/payments/receipt?accountId=${a.id}`}>
-                <Button size="sm" icon={<Receipt className="size-3.5" aria-hidden />}>
-                  Record payment
-                </Button>
-              </Link>
-            )}
-            {can('transactions:record') && isOpen && (
-              <Link to={`/payments/disburse?accountId=${a.id}`}>
-                <Button variant="outline" size="sm" icon={<Banknote className="size-3.5" aria-hidden />}>
-                  Disburse
-                </Button>
-              </Link>
-            )}
-          </>
-        }
-      />
-
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Disbursed" value={<Amount value={a.disbursedTotal} />} />
-        <Stat label="Received" value={<Amount value={a.receivedTotal} />} />
-        <Stat label="Total outstanding" value={<Amount value={a.outstanding.total} strong />} tone={d(a.outstanding.total).gt(0) ? 'warning' : 'positive'} />
-        <Stat
-          label={a.overdueDays > 0 ? `Overdue (${a.overdueDays}d)` : 'Next due'}
-          value={a.nextDueDate ? formatDate(a.nextDueDate) : 'No schedule'}
-          tone={a.overdueDays > 0 ? 'danger' : 'default'}
-        />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-6 lg:col-span-2">
-          {/* Ledger */}
-          <Card className="overflow-hidden">
-            <CardHeader
-              title="Account ledger"
-              subtitle="Chronological entries with running balances. Principal, interest and other dues tracked separately (PAY-009)."
-            />
-            {ledger.length === 0 ? (
-              <EmptyState title="No transactions yet" description="Record the disbursement to open this ledger." />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border-base text-left text-xs uppercase tracking-wide text-text-muted">
-                      <th scope="col" className="px-3 py-2">Date</th>
-                      <th scope="col" className="px-3 py-2">Entry</th>
-                      <th scope="col" className="px-3 py-2 text-right">Principal Δ</th>
-                      <th scope="col" className="px-3 py-2 text-right">Interest Δ</th>
-                      <th scope="col" className="px-3 py-2 text-right">Balance</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {ledger.map((row) => (
-                      <tr
-                        key={row.txn.id}
-                        className={`border-b border-border-base last:border-0 ${row.txn.type === 'reversal' ? 'bg-amber-50/50 dark:bg-amber-950/30' : ''}`}
-                      >
-                        <td className="px-3 py-2 whitespace-nowrap text-text-secondary">{formatDate(row.txn.date)}</td>
-                        <td className="px-3 py-2">
-                          <Link to={`/receipts/${row.txn.id}`} className="font-medium text-text-primary hover:underline">
-                            {TRANSACTION_TYPE_LABELS[row.txn.type]}
-                          </Link>
-                          <span className="num ml-2 text-xs text-text-muted">
-                            <Amount value={row.txn.amount} muted />
-                          </span>
-                          <span className="ml-2 text-xs text-text-muted">
-                            {PAYMENT_METHOD_LABELS[row.txn.method]}
-                          </span>
-                          {row.txn.reversalOfId && (
-                            <Badge tone="warning" className="ml-1" title={row.txn.reversalReason}>
-                              Reversal
-                            </Badge>
-                          )}
-                          {row.txn.reversedById && (
-                            <Badge tone="danger" className="ml-1" title="This entry was reversed; it remains visible for traceability (PAY-008).">
-                              Reversed
-                            </Badge>
-                          )}
-                          <SyncBadge state={row.txn.syncState} />
-                        </td>
-                        <td className="num px-3 py-2 text-right"><Amount value={row.principalDelta} signed muted /></td>
-                        <td className="num px-3 py-2 text-right"><Amount value={row.interestDelta} signed muted /></td>
-                        <td className="num px-3 py-2 text-right"><Amount value={row.runningTotal} strong /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-
-          {/* Terms history */}
-          <Card className="overflow-hidden">
-            <CardHeader
-              title="Agreement terms"
-              subtitle="Versioned — changes never rewrite past calculations (ACC-008, INT-005)"
-              actions={
-                can('terms:write') && isOpen ? (
-                  <Link to={`/accounts/${a.id}/terms`}>
-                    <Button size="sm" variant="outline" icon={<Pencil className="size-3.5" aria-hidden />}>
-                      Change terms
-                    </Button>
-                  </Link>
-                ) : undefined
-              }
-            />
-            <CardBody>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Current terms (v{a.currentTerms.versionNo})</p>
-                  <dl className="mt-2 space-y-1.5 text-sm">
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-text-muted">Effective from</dt>
-                      <dd className="num text-text-primary">{formatDate(a.currentTerms.effectiveFrom)}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-text-muted">Interest method</dt>
-                      <dd className="capitalize text-text-primary">{a.currentTerms.interestMethod.replace('_', ' ')}</dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-text-muted">Rate</dt>
-                      <dd className="num text-text-primary">
-                        {a.currentTerms.rateValue === '0' ? '—' : `${a.currentTerms.rateValue} (${a.currentTerms.rateUnit.replace('_', ' ')})`}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-3">
-                      <dt className="text-text-muted">Repayment</dt>
-                      <dd className="capitalize text-text-primary">{a.currentTerms.repaymentFrequency}</dd>
-                    </div>
-                  </dl>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Agreement text</p>
-                  <p className="mt-2 whitespace-pre-wrap rounded-md bg-surface-sunken p-3 text-sm text-text-secondary">
-                    {a.currentTerms.agreementTerms}
-                  </p>
-                </div>
-              </div>
-              {(termsHistory?.length ?? 0) > 1 && (
-                <div className="mt-4 border-t border-border-base pt-3">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">Previous versions</p>
-                  <ul className="space-y-1.5">
-                    {termsHistory!.filter((t) => t.id !== a.currentTerms.id).map((t) => (
-                      <li key={t.id} className="text-xs text-text-secondary">
-                        <span className="font-medium">v{t.versionNo}</span> · {formatDate(t.effectiveFrom)} – {t.effectiveTo ? formatDate(t.effectiveTo) : 'current'}
-                        {t.changedReason && <span className="text-text-muted"> — {t.changedReason}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+    <ReportPage
+      title={a ? `${FINANCE_TYPE_LABELS[a.financeType]} account` : 'Account'} about={a && `${a.customerName} · ${a.customerPhone} · since ${formatDate(a.startDate)}`}
+      back={a ? { to: `/customers/${a.customerId}`, label: a.customerName } : { to: '/customers', label: 'Customers' }}
+      sheets={ledger.data && [toSheet('Ledger', LEDGER_COLUMNS, ledger.data.rows), ...(items.length ? [toSheet('Schedule', dueColumns(false), items)] : [])]}
+    >
+      <Loaded query={ledger}>
+        {({ account: x, rows }) => (
+          <div className="space-y-6">
+            <div className="no-print flex flex-wrap items-center gap-2">
+              <StatusBadge status={x.status} />
+              {open && can('transactions:record') && (
+                <>
+                  {x.hasEntries && <ButtonLink to={`/payments/receipt?accountId=${x.id}`} size="sm" icon={<Receipt className="size-4" aria-hidden />}>Record payment</ButtonLink>}
+                  <ButtonLink to={`/payments/disburse?accountId=${x.id}`} size="sm" variant={x.hasEntries ? 'secondary' : 'primary'} icon={<Banknote className="size-4" aria-hidden />}>Record disbursement</ButtonLink>
+                  <ButtonLink to={`/payments/charge?accountId=${x.id}`} size="sm" variant="secondary">Add charge</ButtonLink>
+                </>
               )}
-            </CardBody>
-          </Card>
-        </div>
+              {can('accounts:close') && x.hasEntries && x.status !== 'cancelled' && <ButtonLink to={`/accounts/${x.id}/close`} size="sm" variant="secondary">{x.status === 'closed' ? 'Final statement' : 'Settle and close'}</ButtonLink>}
+              {open && !x.hasEntries && <CancelAccount account={x} />}
+            </div>
+            {open && !x.hasEntries && <Notice title="No money recorded yet">The agreement is for {formatINR(x.disbursedAmount)}. Record the disbursement when you hand it over.</Notice>}
 
-        <div className="space-y-6">
-          <Card>
-            <CardBody>
-              <OutstandingBreakdownView outstanding={a.outstanding} />
-            </CardBody>
-          </Card>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Stat label="Outstanding" value={formatINR(x.outstanding.total)} />
+              <Stat label="Disbursed" value={formatINR(x.disbursedTotal)} />
+              <Stat label="Received" value={formatINR(x.receivedTotal)} sub={x.lastPaymentDate ? `Last on ${formatDate(x.lastPaymentDate)}` : 'No payment yet'} />
+              {x.overdueDays > 0 ? <Stat label="Overdue" value={plural(x.overdueDays, 'day')} tone="danger" /> : <Stat label="Next due" value={x.nextDueDate ? formatDate(x.nextDueDate) : 'None'} />}
+            </div>
 
-          <Card className="overflow-hidden">
-            <CardHeader
-              title="Collateral"
-              actions={
-                <Link to="/collateral">
-                  <Button variant="ghost" size="sm">Manage</Button>
-                </Link>
-              }
-            />
-            {(collaterals?.items.length ?? 0) === 0 ? (
-              <p className="px-4 py-3 text-xs text-text-muted">
-                {a.collateralBacked ? 'Collateral expected — add photos in the register.' : 'No collateral (Free Hand / not collateral-backed).'}
-              </p>
-            ) : (
-              <ul className="divide-y divide-border-base">
-                {collaterals!.items.map((entry) => (
-                  <li key={entry.collateral.id} className="px-4 py-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-text-primary">{entry.collateral.description}</p>
-                        <p className="text-xs text-text-muted">
-                          {entry.collateral.reference ? `Ref ${entry.collateral.reference} · ` : ''}
-                          recorded {formatDate(entry.collateral.recordedAt)}
-                        </p>
-                      </div>
-                      <Badge tone={entry.collateral.status === 'held' ? 'info' : 'neutral'}>{entry.collateral.status}</Badge>
-                    </div>
-                    <div className="mt-2">
-                      <PhotoGallery photos={entry.collateral.photos} emptyLabel="No photos attached" />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-
-          {can('accounts:close') && (
-            <Card>
-              <CardBody>
-                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-text-muted">
-                  <Lock className="size-3.5" aria-hidden /> Closure
-                </p>
-                {isOpen ? (
-                  <>
-                    <p className="mt-2 text-xs text-text-secondary">
-                      An account can be closed only after all approved dues are settled and confirmed (ACC-007, BR-006).
-                    </p>
-                    <Link to={`/accounts/${a.id}/close`} className="mt-3 block">
-                      <Button variant="outline" size="sm" className="w-full">
-                        Review settlement & close
-                      </Button>
-                    </Link>
-                  </>
-                ) : (
-                  <p className="mt-2 text-xs text-text-secondary">
-                    This account is {a.status}. History is permanently retained.
-                  </p>
+            <div className="grid items-start gap-6 xl:grid-cols-3">
+              <div className="min-w-0 space-y-6 xl:col-span-2">
+                <Card className="overflow-hidden">
+                  <CardHeader title="Ledger" subtitle="Corrections are added as new entries. Nothing is removed." />
+                  <DataTable caption="Account ledger" columns={LEDGER_COLUMNS} rows={rows} rowKey={(r) => r.transaction.id} empty={<EmptyState title="No entries yet" />} />
+                </Card>
+                <Card className="overflow-hidden">
+                  <CardHeader title="Instalments" subtitle={items.length ? `${formatINR(planned)} still scheduled. Payments are matched to the oldest instalment first.` : undefined}
+                    actions={open && can('terms:write') && <ButtonLink to={`/accounts/${x.id}/schedule`} size="sm" variant="secondary" icon={<CalendarPlus className="size-4" aria-hidden />}>{items.length ? 'Replace' : 'Create schedule'}</ButtonLink>} />
+                  <Loaded query={schedule}>{(all) => <DataTable caption="Instalments" columns={dueColumns(false)} rows={all} rowKey={(i) => i.scheduleItemId} empty={<EmptyState title="No schedule" description="Without one, this account never shows as due or overdue." />} />}</Loaded>
+                </Card>
+              </div>
+              <div className="grid min-w-0 items-start gap-6 md:grid-cols-2 xl:grid-cols-1">
+                <Card><CardBody><OutstandingView outstanding={x.outstanding} /></CardBody></Card>
+                {open && <div className="no-print"><InterestPanel account={x} canPost={can('transactions:record')} /></div>}
+                <Card>
+                  <CardHeader title="Agreement" subtitle={`Version ${x.currentTerms.versionNo}, from ${formatDate(x.currentTerms.effectiveFrom)}`}
+                    actions={open && can('terms:write') && <ButtonLink to={`/accounts/${x.id}/terms`} size="sm" variant="secondary" icon={<Pencil className="size-3.5" aria-hidden />}>Change</ButtonLink>} />
+                  <CardBody className="space-y-3 pt-0 sm:pt-0">
+                    <Facts items={[
+                      ['Principal agreed', formatINR(x.disbursedAmount)], ['Interest', describeRate(x.currentTerms)], ['Repayment', FREQUENCY_TEXT[x.currentTerms.repaymentFrequency]],
+                      x.currentTerms.interestPolicy && x.currentTerms.interestMethod === 'simple' && ['Charged on', BASIS_TEXT[x.currentTerms.interestPolicy.basis]],
+                      x.currentTerms.interestPolicy && x.currentTerms.interestMethod === 'simple' && ['Unfinished period', PARTIAL_TEXT[x.currentTerms.interestPolicy.partialPeriod]],
+                      x.currentTerms.interestPolicy && ['Rounding', ROUNDING_TEXT[x.currentTerms.interestPolicy.rounding]],
+                    ]} />
+                    {x.currentTerms.agreementTerms && <p className="whitespace-pre-wrap rounded-lg bg-surface-sunken p-3 text-sm text-text-secondary">{x.currentTerms.agreementTerms}</p>}
+                    {(terms.data?.length ?? 0) > 1 && (
+                      <details className="text-sm"><summary className="font-medium">Earlier versions</summary>
+                        <ul className="mt-2 space-y-2 text-text-secondary">{terms.data!.filter((t) => t.id !== x.currentTerms.id).map((t) => <li key={t.id}>Version {t.versionNo}: {formatDate(t.effectiveFrom)} to {formatDate(t.effectiveTo)}<br />{describeRate(t)}{t.changedReason && ` · ${t.changedReason}`}</li>)}</ul>
+                        {x.currentTerms.changedReason && <p className="mt-2 text-text-muted">Current version: {x.currentTerms.changedReason}</p>}
+                      </details>
+                    )}
+                    {x.notes && <p className="text-sm text-text-secondary">{x.notes}</p>}
+                  </CardBody>
+                </Card>
+                {x.collateralBacked && (
+                  <Card>
+                    <CardHeader title="Collateral" actions={<Link to="/collateral" className="text-xs font-medium text-accent underline">Register</Link>} />
+                    <CardBody className="space-y-4 pt-0 sm:pt-0">
+                      {collateral.data?.items.map(({ collateral: c }) => (
+                        <div key={c.id} className="space-y-2"><p className="flex items-start justify-between gap-2 text-sm"><span>{c.description}{c.reference && <span className="text-text-muted"> · {c.reference}</span>}</span><StatusBadge status={c.status} /></p><div className="no-print"><PhotoGallery photos={c.photos} /></div></div>
+                      ))}
+                    </CardBody>
+                  </Card>
                 )}
-              </CardBody>
-            </Card>
-          )}
-
-          <p className="text-[11px] text-text-muted">
-            Last updated {formatDateTime(a.updatedAt)}.
-            {a.syncState !== 'synced' && ' This account record has local changes pending sync.'}
-          </p>
-        </div>
-      </div>
-    </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </Loaded>
+    </ReportPage>
   )
 }

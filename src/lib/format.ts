@@ -1,46 +1,24 @@
 import type { FinanceType, PaymentMethod, TransactionType, AccountStatus } from '@/domain/types'
 
-const inr = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-})
+const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' })
 
-const inrWhole = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 0,
-})
+const MONEY = /^-?\d+(\.\d+)?$/
 
-/** Format a money decimal-string as ₹ with grouping. */
-export function formatINR(value: string | null | undefined, opts?: { whole?: boolean }): string {
-  if (value === null || value === undefined || value === '') return '—'
-  const n = Number(value)
-  if (!Number.isFinite(n)) return '—'
-  return opts?.whole ? inrWhole.format(n) : inr.format(n)
+/** Exact ₹ text with Indian grouping. The decimal string is never turned into a JS number (INT-004). */
+export function formatINR(value: string | null | undefined): string {
+  if (!value || !MONEY.test(value)) return '—'
+  return inr.format(value as `${number}`)
 }
 
-/** Signed display for deltas: "+₹1,200.00" / "−₹500.00" */
+/** "+₹1,200.00" / "-₹500.00" */
 export function formatSignedINR(value: string): string {
-  const n = Number(value)
-  if (!Number.isFinite(n) || n === 0) return formatINR('0')
-  const abs = inr.format(Math.abs(n))
-  return n > 0 ? `+${abs}` : `−${abs}`
+  const text = formatINR(value)
+  return text === '—' || text.startsWith('-') || /^0+(\.0+)?$/.test(value) ? text : `+${text}`
 }
 
-export function formatNumber(value: number | string): string {
-  const n = typeof value === 'string' ? Number(value) : value
-  if (!Number.isFinite(n)) return '—'
-  return new Intl.NumberFormat('en-IN').format(n)
-}
-
-export function formatPercent(value: string | number): string {
-  const n = typeof value === 'string' ? Number(value) : value
-  if (!Number.isFinite(n)) return '—'
-  return `${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 4 }).format(n)}%`
-}
+const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
+/** Short axis labels only (₹1.2L). Exact figures are always available beside a chart. */
+export const formatCompactINR = (n: number) => `${n < 0 ? '-' : ''}₹${compact.format(Math.abs(n))}`
 
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
@@ -61,13 +39,14 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   upi: 'UPI',
   bank_transfer: 'Bank transfer',
   other: 'Other',
+  non_cash: 'No money moved',
 }
 
 export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
   disbursement: 'Disbursement',
   receipt: 'Payment received',
-  adjustment: 'Adjustment',
-  reversal: 'Reversal',
+  adjustment: 'Charge',
+  reversal: 'Correction',
 }
 
 export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, string> = {
@@ -87,8 +66,6 @@ export function shortId(id: string): string {
   return id.length > 10 ? `${id.slice(0, 8)}…` : id
 }
 
-export function maskPhone(phone: string): string {
-  const digits = phone.replace(/\D/g, '')
-  if (digits.length < 4) return phone
-  return `${'*'.repeat(Math.max(0, digits.length - 4))}${digits.slice(-4)}`
-}
+export const DIGITAL_METHODS: readonly PaymentMethod[] = ['upi', 'bank_transfer']
+
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`

@@ -1,76 +1,63 @@
 # Finance Management System
 
-A production-quality, offline-first React PWA for private finance management (two authorized users: operator + admin). Built for a small business with two authorized users. All monetary amounts are decimal string-based, frontend never invents interest/penalty formulas, outstanding is the sum of recorded ledger allocations only, and offline operations use stable client-side opIds with idempotent sync.
+Private record keeping for a small lending business: customers, one account per finance type, ledgers, collateral, collections, cashbook, receipts and reports. Two people use it: an **operator**, who records daily business, and an **administrator**, who also looks after backups, the audit trail and settings.
 
-## Key features
+One Node.js process serves the app and keeps every record in one SQLite file on your own computer. Nothing is sent to an outside service.
 
-- **Offline-first**: IndexedDB outbox (Dexie), connectivity detection, automatic retry, idempotent sync with server by opId. Pending records are labeled "not yet confirmed by the server".
-- **Money arithmetic**: decimal.js end-to-end (no JS floats). Values treated as decimal strings. Display-only rounding.
-- **Role permissions**: operator/admin matrix (SRS §2, SEC-002). Only admin reaches users, sync, backup, audit.
-- **Two authorized users**: `operator@demo.local` / `demo1234` (operator), `admin@demo.local` / `demo1234` (admin).
-- **PWA**: installable, offline shell, Vite PWA with SW.
-- **Design system**: Tailwind CSS v4, light/dark via `.dark` class, print styles.
-- **Type-safe contracts**: typed API (`ApiClient`), MockAdapter (default) + HttpAdapter.
-- **UX**: Toasts, modals/confirmations, skeletons, responsive tables, photo inputs.
+## Try the demo
 
-## Quick start
+Needs [Node.js](https://nodejs.org) 24 or newer.
 
 ```bash
 npm install --legacy-peer-deps
-npm run dev:mock  # runs against in-memory/mock backend persisted in localStorage
+npm run build
+npm run demo
 ```
 
-- `VITE_API_MODE=mock` (default in `dev:mock`) — demo fixtures marked "Demo —" 
-- `VITE_API_MODE=http VITE_API_BASE_URL=http://localhost:8080` for real backend (HTTP adapter)
-- Mock banner shows in UI.
+Open http://localhost:8790. All records are invented and stay in `data/demo.sqlite`, apart from real ones.
 
-## Scripts
+| Sign in as | Email | Password |
+| --- | --- | --- |
+| Operator | `operator@demo.local` | `demo-operator` |
+| Administrator | `admin@demo.local` | `demo-administrator` |
 
-| Script | What |
+To start the demo afresh, stop it and delete the files `data/demo.sqlite*`.
+
+## Real use
+
+Follow [docs/OPERATIONS.md](docs/OPERATIONS.md). Before entering real loans, the business owner should go through [docs/BUSINESS-VALIDATION.md](docs/BUSINESS-VALIDATION.md).
+
+## Rules the system keeps
+
+- Money is counted in whole paise. Interest uses exact decimals and is rounded once.
+- No rate, penalty, grace period or allocation order is built in. Interest is calculated only from terms and rules recorded on the account; otherwise the app says it is not configured.
+- Calculated interest is a proposal. It joins the balance only when the operator posts it.
+- The operator splits every payment between principal, interest and other dues.
+- Posted entries cannot be changed or deleted, not even with direct SQL. A mistake is corrected by a linked reversal with a reason.
+- An account closes only at a zero balance with no interest left to post.
+- Entries made offline wait on the device and reach the server exactly once.
+
+## Commands
+
+| Command | Purpose |
 | --- | --- |
-| `dev` | Vite dev |
-| `dev:mock` | Dev with mock backend |
-| `build` | `tsc -b && vite build` |
-| `lint` | oxlint |
-| `test` | Vitest run (RTL + jsdom) |
-| `typecheck` | `tsc -b --pretty` |
-| `preview` | Preview production build |
+| `npm start` | Run the real system |
+| `npm run demo` | Run with invented records |
+| `npm run setup` | Create the two users |
+| `npm run password` | Set a forgotten password |
+| `npm run backup` / `verify-backup -- <file>` / `restore -- <file>` | Backup and recovery |
+| `npm run check` | Recalculate balances and look for damaged records |
+| `npm run dev` | Development server; run `npm run demo` beside it |
+| `npm test`, `npm run lint`, `npm run build` | Checks before a change goes live |
 
-## Structure
+## Code
 
-- `src/api/` — contracts, mock adapter, http adapter, provider
-- `src/domain/` — types, permissions
-- `src/features/` — auth, customers, accounts, collateral, payments, receipts, transactions, collections, cashbook, reports, settings
-- `src/lib/` — money, dates, ids, format, image
-- `src/offline/` — Dexie DB, sync provider, useOfflineAction
-- `src/ui/` — design system primitives
+| Folder | Content |
+| --- | --- |
+| `src/finance` | Calculation engine and calendar: the only place money is calculated |
+| `server` | HTTP, sign-in, ledger commands, reports, backup, command line |
+| `src/features` | Screens |
+| `src/offline` | Entries waiting on the device |
+| `src/api`, `src/domain` | Shared types and server calls |
 
-## Tests
-
-25 tests covering money arithmetic, permissions matrix, outstanding derivation, periods, allocation helpers. Run `npm test`.
-
-## Implementation notes
-
-- No interest/penalty formulas in frontend (INT-006). Outstanding = sum of recorded ledger allocations. Server provides settlement preview when formulas exist (OD-001).
-- Manual allocation per receipt (PAY-005).
-- One account per customer per finance type (BR-003) — duplicate check with explicit ack.
-- Collateral photos required for Gold/Papers/Property/Other(collateral-backed), never Free Hand (COL-001).
-- Reversals are new linked entries, never deletes. Reasons required where applicable.
-- Cash vs digital separated; cashbook tracks opening/counts/expected closing (CASH-*).
-- Reports only use recorded data (RPT-012). Tables never invented totals.
-- Mock DB key: `fms.mockdb.v1`. Icons generated with PIL 12.
-- Lint: **oxlint** (not eslint).
-
-## Important constraints
-
-- `@hookform/resolvers@6` may have optional `effect@^4` peer; use `--legacy-peer-deps` if installing fresh.
-- PowerShell shell (no bash heredocs) — scripts written to files then run.
-- Path alias `@ -> src` in vite.config.ts and tsconfig.app.json.
-
-## Documentation
-
-- `docs/SRS-TRACEABILITY.md` — trace every requirement to screen/component/test
-- `docs/API.md` — backend contract summary (fields, endpoints, rules)
-- `docs/IMPLEMENTATION-REPORT.md` — build details, decisions, open items, verification
-
-> Mock data is for demonstration only — "Demo —" fixtures. Not real financial data.
+More: [API](docs/API.md) · [SRS traceability](docs/SRS-TRACEABILITY.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md)
