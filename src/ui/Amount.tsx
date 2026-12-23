@@ -1,79 +1,38 @@
-import { formatINR } from '@/lib/format'
-import { roundMoneyForDisplay } from '@/lib/money'
+import { formatINR, formatSignedINR } from '@/lib/format'
+import type { OutstandingBreakdown } from '@/domain/types'
 
-/**
- * Money display. Always uses tabular numerals; colour is reserved for
- * explicit positive/negative deltas — principal is NEVER coloured as
- * "income" (BR-008).
- */
-export function Amount({
-  value,
-  className = '',
-  signed,
-  muted,
-  strong,
-  whole,
-}: {
-  value: string | null | undefined
-  className?: string
-  signed?: boolean
-  muted?: boolean
-  strong?: boolean
-  whole?: boolean
+/** Money. Colour is never used to present principal as income (BR-008). */
+export function Amount({ value, className = '', signed, muted, strong }: {
+  value: string | null | undefined; className?: string; signed?: boolean; muted?: boolean; strong?: boolean
 }) {
-  const text = formatINR(value === null || value === undefined ? null : roundMoneyForDisplay(value), { whole })
-  let tone = ''
-  if (signed && value) {
-    const n = Number(value)
-    if (n > 0) tone = 'text-brand-700 dark:text-brand-300'
-    else if (n < 0) tone = 'text-red-700 dark:text-red-400'
-  }
   return (
-    <span
-      className={`num ${strong ? 'font-semibold' : ''} ${muted ? 'text-text-muted' : 'text-text-primary'} ${tone} ${className}`}
-    >
-      {text}
+    <span className={`num whitespace-nowrap ${strong ? 'font-semibold' : ''} ${muted ? 'text-text-muted' : ''} ${className}`}>
+      {signed && value ? formatSignedINR(value) : formatINR(value)}
     </span>
   )
 }
 
-/** Labeled amount used in breakdowns: principal / interest / other / total. */
-export function AmountLine({
-  label,
-  value,
-  strong,
-  tone,
-}: {
-  label: string
-  value: string
-  strong?: boolean
-  tone?: 'default' | 'muted'
-}) {
+export function AmountLine({ label, value, strong, signed }: { label: string; value: string | null; strong?: boolean; signed?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between gap-3 py-1 ${strong ? 'border-t border-border-base pt-2 mt-1' : ''}`}>
-      <span className={`text-xs ${tone === 'muted' ? 'text-text-muted' : 'text-text-secondary'}`}>{label}</span>
-      <Amount value={value} strong={strong} />
+    <div className={`flex items-baseline justify-between gap-3 py-1 text-sm ${strong ? 'mt-1 border-t border-border-base pt-2 font-semibold' : ''}`}>
+      <span className={strong ? 'text-text-primary' : 'text-text-secondary'}>{label}</span>
+      <Amount value={value} signed={signed} />
     </div>
   )
 }
 
-export function OutstandingBreakdownView({
-  outstanding,
-  title = 'Outstanding',
-}: {
-  outstanding: { principal: string; interest: string; other: string; total: string }
-  title?: string
-}) {
+export function OutstandingView({ outstanding: o, title = 'Outstanding' }: { outstanding: OutstandingBreakdown; title?: string }) {
+  const early = [o.unmatchedInterest !== '0.00' && `${formatINR(o.unmatchedInterest)} interest`, o.unmatchedOther !== '0.00' && `${formatINR(o.unmatchedOther)} other dues`].filter(Boolean)
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-text-muted">{title}</p>
-      <AmountLine label="Principal" value={outstanding.principal} />
-      <AmountLine label="Interest" value={outstanding.interest} />
-      <AmountLine label="Other dues" value={outstanding.other} />
-      <AmountLine label="Total outstanding" value={outstanding.total} strong />
-      <p className="mt-1 text-[11px] text-text-muted">
-        Sum of recorded ledger allocations. No interest is auto-calculated by this app.
-      </p>
+      <p className="mb-1 text-sm font-semibold text-text-primary">{title}</p>
+      <AmountLine label="Principal" value={o.principal} />
+      <AmountLine label="Interest (posted)" value={o.interest} />
+      <AmountLine label="Other dues" value={o.other} />
+      <AmountLine label="Total" value={o.total} strong />
+      {early.length > 0 && (
+        <p className="mt-2 text-xs text-warning">Received before it was charged: {early.join(' and ')}. This does not reduce the total.</p>
+      )}
     </div>
   )
 }

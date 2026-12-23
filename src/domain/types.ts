@@ -48,7 +48,8 @@ export type InterestMethod =
   | 'other'
   | 'unspecified'
 
-export type PaymentMethod = 'cash' | 'upi' | 'bank_transfer' | 'other'
+/** 'non_cash' marks charges posted to a ledger without any money moving. */
+export type PaymentMethod = 'cash' | 'upi' | 'bank_transfer' | 'other' | 'non_cash'
 
 export type TransactionType =
   | 'disbursement'
@@ -62,6 +63,44 @@ export type TransactionType =
  * priority order.
  */
 export type AllocationComponent = 'principal' | 'interest' | 'other'
+
+/**
+ * How a simple-interest agreement is calculated. Every choice is recorded per
+ * agreement version and must be confirmed with the business owner (OD-001,
+ * OD-003, OD-007). There are deliberately no defaults (INT-006).
+ */
+export interface InterestPolicy {
+  /** Charge on the principal first agreed, or on the principal still owed. */
+  basis: 'original_principal' | 'outstanding_principal'
+  /** What happens to a period that is not complete yet. */
+  partialPeriod: 'completed_only' | 'pro_rata_days' | 'full_period'
+  rounding: RoundingRule
+}
+
+export type RoundingRule = 'nearest_paisa' | 'nearest_rupee' | 'rupee_up' | 'rupee_down'
+
+export interface InterestCalculationLine {
+  versionNo: number
+  from: ISODate
+  /** Exclusive end date. */
+  to: ISODate
+  principal: Money
+  periods: string
+  rate: string
+  /** Exact amount before the single final rounding. */
+  interest: string
+}
+
+/** Calculated, not yet posted. Nothing is owed until the operator posts it. */
+export interface InterestCalculation {
+  configured: boolean
+  asOf: ISODate
+  from: ISODate | null
+  to: ISODate | null
+  amount: Money
+  lines: InterestCalculationLine[]
+  notes: string[]
+}
 
 export type SyncState = 'synced' | 'pending' | 'syncing' | 'failed' | 'conflict'
 
@@ -94,7 +133,6 @@ export interface User {
 
 export interface Session {
   user: User
-  token: string
   expiresAt: ISODateTime
 }
 
@@ -144,6 +182,8 @@ export interface AgreementVersion {
   rateValue: string
   rateUnit: RateUnit
   repaymentFrequency: RepaymentFrequency
+  /** Confirmed calculation rules, or null when interest is entered manually. */
+  interestPolicy: InterestPolicy | null
   /** Free-text agreement notes exactly as written on paper, if any. */
   agreementTerms: string
   changedReason?: string
@@ -162,6 +202,7 @@ export interface FinanceAccount {
   status: AccountStatus
   currentTerms: AgreementVersion
   notes?: string
+  closedAt?: ISODate
   createdAt: ISODateTime
   updatedAt: ISODateTime
   syncState: SyncState
@@ -172,6 +213,9 @@ export interface OutstandingBreakdown {
   interest: Money
   other: Money
   total: Money
+  /** Interest received before any matching interest was charged. Never offsets the total. */
+  unmatchedInterest: Money
+  unmatchedOther: Money
 }
 
 export interface Collateral {
@@ -203,6 +247,13 @@ export interface Transaction {
   reference?: string
   notes?: string
   allocation: AllocationLine[]
+  /** Signed change this entry makes to each balance. */
+  effect: { principal: Money; interest: Money; other: Money }
+  receiptNo: string
+  customerName: string
+  financeType: FinanceType
+  /** Period covered, for interest charges posted from a calculation. */
+  chargePeriod?: { from: ISODate; to: ISODate }
   actorId: string
   actorName: string
   syncState: SyncState
@@ -221,24 +272,6 @@ export type DueStatus =
   | 'paid'
   | 'overdue'
 
-export interface ScheduleItem {
-  id: string
-  accountId: string
-  customerId: string
-  dueDate: ISODate
-  expectedAmount: Money
-  expectedAllocation: AllocationLine[]
-  paidAmount: Money
-  status: DueStatus
-  overdueDays: number
-  lastPaymentDate: ISODate | null
-  calculationVersion?: string
-  followUpNote?: string
-  followUpDone: boolean
-  /** 'provisional' when computed from possibly-stale local data (SRS 7.2). */
-  freshness: 'confirmed' | 'provisional'
-}
-
 export interface Expense {
   id: string
   idempotencyKey: string
@@ -248,6 +281,11 @@ export interface Expense {
   method: PaymentMethod
   notes?: string
   attachment?: PhotoRef
+  /** Set on a correction entry: the expense it cancels. */
+  reversalOfId?: string
+  reversalReason?: string
+  /** Set when a correction cancelled this expense. */
+  reversedById?: string
   actorId: string
   actorName: string
   syncState: SyncState
@@ -257,7 +295,7 @@ export interface Expense {
 export interface CashMovement {
   id: string
   date: ISODate
-  kind: 'opening' | 'cash_in' | 'cash_out' | 'adjustment'
+  kind: 'opening' | 'cash_in' | 'cash_out' | 'correction_in' | 'correction_out'
   amount: Money
   note?: string
   linkedTransactionId?: string
@@ -276,6 +314,8 @@ export interface CashbookDay {
   difference: Money | null
   countedAt?: ISODateTime
   note?: string
+  /** False until an opening balance has been entered on or before this date. */
+  openingRecorded: boolean
   movements: CashMovement[]
 }
 
@@ -297,6 +337,10 @@ export interface Receipt {
   allocation: AllocationLine[]
   remainingOutstanding?: OutstandingBreakdown
   actorName: string
+  notes?: string
+  reversalOfReceiptNo?: string
+  reversalReason?: string
+  reversedByReceiptNo?: string
 }
 
 export interface AuditEvent {
@@ -317,6 +361,37 @@ export interface BackupStatus {
   destination: string | null
   lastRestoreTestAt: ISODateTime | null
   unresolvedErrors: string[]
+  /** False until a backup passphrase is configured on the server. */
+  configured: boolean
+  files: { name: string; sizeBytes: number; createdAt: ISODateTime }[]
+}
+
+export interface DeviceSession {
+  id: string
+  userId: string
+  userName: string
+  device: string
+  createdAt: ISODateTime
+  lastSeenAt: ISODateTime
+  current: boolean
+}
+
+export interface BusinessProfile {
+  businessName: string
+  businessContact: string
+}
+
+export interface AppMeta {
+  demo: boolean
+  /** Real entries are refused until the owner's approval is recorded. */
+  locked: boolean
+  setupRequired: boolean
+}
+
+export interface IntegrityReport {
+  checkedAt: ISODateTime
+  ok: boolean
+  checks: { name: string; ok: boolean; detail: string }[]
 }
 
 /* ------------------------------------------------------------------ */
@@ -329,6 +404,10 @@ export interface AccountSummary extends FinanceAccount {
   outstanding: OutstandingBreakdown
   disbursedTotal: Money
   receivedTotal: Money
+  /** Interest calculated from confirmed rules but not posted; null when not configured. */
+  unpostedInterest: Money | null
+  /** True once at least one ledger entry exists. */
+  hasEntries: boolean
   lastPaymentDate: ISODate | null
   nextDueDate: ISODate | null
   overdueDays: number
@@ -343,7 +422,7 @@ export interface CustomerSummary extends Customer {
 export interface CustomerDetail extends CustomerSummary {
   transactions: Transaction[]
   collaterals: Collateral[]
-  scheduleItems: ScheduleItem[]
+  scheduleItems: DueItem[]
 }
 
 export interface DueItem {
@@ -362,6 +441,11 @@ export interface DueItem {
   overdueDays: number
   lastPaymentDate: ISODate | null
   followUpDone: boolean
+  followUpNote?: string
+  /** Position in the current schedule, starting at 1. */
+  instalmentNo: number
+  instalmentCount: number
+  expected: { principal: Money; interest: Money; other: Money }
   freshness: 'confirmed' | 'provisional'
 }
 
@@ -379,6 +463,7 @@ export type ReportPeriod =
   | 'this_week'
   | 'this_month'
   | 'last_month'
+  | 'this_year'
   | 'custom'
 
 export interface MethodTotals {
@@ -403,6 +488,12 @@ export interface DailyActivityReport {
   expectedClosingCash: Money
   cashReceived: Money
   cashDisbursed: Money
+  /** Net effect of cash corrections and re-entered opening balances. */
+  otherCashMovements: Money
+  cashExpenses: Money
+  /** Received amounts split by component — principal repaid is not income. */
+  receivedComponents: { principal: Money; interest: Money; other: Money }
+  reversalCount: number
   transactions: Transaction[]
   expenseList: Expense[]
 }
@@ -474,53 +565,157 @@ export interface PageQuery {
 /* Sync (SRS §7.2, BR-011/012)                                         */
 /* ------------------------------------------------------------------ */
 
+/** Entries that may be saved on the device first. All others need the live balance. */
 export type OutboxOpKind =
   | 'create_customer'
   | 'update_customer'
   | 'create_account'
-  | 'update_account_terms'
-  | 'create_collateral'
-  | 'release_collateral'
   | 'create_transaction'
-  | 'reverse_transaction'
   | 'create_expense'
   | 'record_cash_count'
   | 'set_opening_cash'
   | 'set_follow_up'
 
 export interface OutboxOp {
-  localSeq?: number
-  /** Stable unique ID assigned BEFORE enqueue — survives restarts (BR-011). */
+  /** The ID of the new record itself, so a repeated upload can never create a second one (BR-011). */
   opId: string
   kind: OutboxOpKind
   payload: unknown
+  /** One line for the list of waiting records. */
+  summary: string
   createdAt: ISODateTime
-  syncState: Exclude<SyncState, 'synced'> | 'synced'
+  syncState: SyncState
   attempts: number
   lastError?: string
-  serverId?: string
   actorId: string
 }
 
-export interface SyncAck {
-  opId: string
-  status: 'accepted' | 'conflict' | 'rejected'
-  serverId?: string
-  serverEntity?: unknown
-  message?: string
+/* ------------------------------------------------------------------ */
+/* Ledger, analytics and registers                                     */
+/* ------------------------------------------------------------------ */
+
+export interface LedgerRow {
+  transaction: Transaction
+  balance: OutstandingBreakdown
 }
 
-export interface SyncConflict {
-  opId: string
-  kind: OutboxOpKind
-  createdAt: ISODateTime
-  localPayload: unknown
-  serverState: unknown
-  message: string
+export interface AccountLedger {
+  account: AccountSummary
+  rows: LedgerRow[]
 }
 
-/** A locally-created entity pending sync, for honest UI labelling. */
-export interface PendingLocalRef {
-  pendingSync: true
-  opId: string
+export interface TrendPoint {
+  /** yyyy-MM-dd for days, yyyy-MM for months. */
+  key: string
+  label: string
+  collected: Money
+  principal: Money
+  interest: Money
+  other: Money
+  disbursed: Money
+  receipts: number
+}
+
+export interface CollectionsReport {
+  range: DateRange
+  groupBy: 'day' | 'month'
+  generatedAt: ISODateTime
+  points: TrendPoint[]
+  total: TrendPoint
+}
+
+export interface FinanceTypePerformance {
+  financeType: FinanceType
+  accounts: number
+  openAccounts: number
+  disbursed: Money
+  principalReceived: Money
+  interestReceived: Money
+  otherReceived: Money
+  outstanding: OutstandingBreakdown
+}
+
+export interface FinanceTypeReport {
+  range: DateRange
+  generatedAt: ISODateTime
+  rows: FinanceTypePerformance[]
+}
+
+export interface ScheduleReport {
+  generatedAt: ISODateTime
+  items: DueItem[]
+}
+
+export interface ClosedAccountRow {
+  account: AccountSummary
+  closedAt: ISODate
+  closedBy: string
+  daysOpen: number
+}
+
+export interface ClosedAccountsReport {
+  generatedAt: ISODateTime
+  range: DateRange
+  rows: ClosedAccountRow[]
+}
+
+export interface DashboardReport {
+  generatedAt: ISODateTime
+  today: ISODate
+  range: DateRange
+  outstanding: OutstandingBreakdown
+  activeAccounts: number
+  customersWithDues: number
+  collectedToday: Money
+  collectedThisMonth: Money
+  collectedLastMonthSameDays: Money
+  period: { collected: Money; disbursed: Money; expenses: Money; receipts: number }
+  expectedCash: Money
+  cashOpeningRecorded: boolean
+  overdue: { accounts: number; instalments: number; amount: Money }
+  /** Projections: scheduled or calculated amounts, not recorded money. */
+  projected: {
+    dueToday: Money
+    next7Days: Money
+    next30Days: Money
+    unpostedInterest: Money
+    unpostedInterestAccounts: number
+  }
+  upcoming: DueItem[]
+  overdueItems: DueItem[]
+  topCustomers: { customerId: string; customerName: string; accounts: number; outstanding: Money; share: number }[]
+  financeTypes: FinanceTypePerformance[]
+  trend: TrendPoint[]
+  settlement: { closed: number; closedInRange: number; averageDaysToClose: number | null }
+  recent: Transaction[]
+}
+
+export type InsightKind = 'summary' | 'duplicate' | 'pattern' | 'upcoming' | 'action'
+
+export interface Insight {
+  id: string
+  kind: InsightKind
+  title: string
+  detail: string
+  /** The rule that produced it, so nobody mistakes it for advice. */
+  rule: string
+  link?: string
+}
+
+export interface InsightsReport {
+  generatedAt: ISODateTime
+  items: Insight[]
+}
+
+export interface RecordSearchResult {
+  /** How the question was understood, in plain words. */
+  understoodAs: string
+  kind: 'transactions' | 'accounts' | 'dues' | 'customers' | 'none'
+  transactions: Transaction[]
+  accounts: AccountSummary[]
+  dues: DueItem[]
+  customers: CustomerSummary[]
+  total: number
+  /** Net total for the matched rows, when one is meaningful. */
+  amount: Money | null
 }

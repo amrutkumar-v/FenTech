@@ -1,101 +1,77 @@
 import type { ReactNode } from 'react'
-import { useId } from 'react'
+import { formatDate } from '@/lib/dates'
+import { formatINR } from '@/lib/format'
+import type { CellType, CellValue, Sheet } from '@/lib/export'
 
-/**
- * Responsive data table.
- * Desktop: real table. Mobile (<sm): stacked rows rendered from the same
- * column definitions so financial data stays readable on a phone (SRS NFR).
- */
+/** One definition for the screen, the printed page, CSV and Excel, so they cannot differ. */
 export interface Column<T> {
-  key: string
-  header: ReactNode
-  render: (row: T) => ReactNode
-  align?: 'left' | 'right' | 'center'
-  className?: string
-  /** Hide on mobile stacked view */
-  hideOnMobile?: boolean
+  header: string
+  type?: CellType
+  value: (row: T) => CellValue
+  /** Richer display; exports always use `value`. */
+  render?: (row: T) => ReactNode
+  total?: CellValue
+  /** Its value is shown inside another column on screen, but exported on its own. */
+  exportOnly?: boolean
 }
 
-export function DataTable<T>({
-  columns,
-  rows,
-  rowKey,
-  empty,
-  dense,
-  caption,
-}: {
-  columns: Column<T>[]
-  rows: T[]
-  rowKey: (row: T) => string
-  empty?: ReactNode
-  dense?: boolean
-  caption?: string
-}) {
-  const id = useId()
-  if (rows.length === 0 && empty) {
-    return <>{empty}</>
+export function toSheet<T>(title: string, columns: Column<T>[], rows: T[], notes?: string[]): Sheet {
+  return {
+    title,
+    notes,
+    columns: columns.map((c) => ({ header: c.header, type: c.type ?? 'text' })),
+    rows: rows.map((r) => columns.map((c) => c.value(r))),
+    totals: columns.some((c) => c.total !== undefined) ? columns.map((c) => c.total) : undefined,
   }
-  const pad = dense ? 'px-3 py-2' : 'px-3 py-2.5 sm:px-4'
+}
+
+function show(value: CellValue, type: CellType | undefined): ReactNode {
+  if (value === null || value === undefined || value === '') return null
+  if (type === 'money') return formatINR(String(value))
+  if (type === 'date') return formatDate(String(value))
+  return value
+}
+
+const align = (type?: CellType) => (type === 'money' || type === 'number' ? 'text-right num whitespace-nowrap' : type === 'date' ? 'text-left num whitespace-nowrap' : 'text-left')
+
+export function DataTable<T>({ columns: all, rows, rowKey, caption, empty }: {
+  columns: Column<T>[]; rows: T[]; rowKey: (row: T) => string; caption: string; empty?: ReactNode
+}) {
+  if (rows.length === 0 && empty) return <>{empty}</>
+  const columns = all.filter((c) => !c.exportOnly)
+  const totals = columns.some((c) => c.total !== undefined)
   return (
-    <div className="w-full overflow-x-auto">
-      <table className="w-full border-collapse text-sm" aria-labelledby={caption ? id : undefined}>
-        {caption && (
-          <caption id={id} className="sr-only">
-            {caption}
-          </caption>
-        )}
+    <div className="print-scroll overflow-x-auto">
+      <table role="table" className="stack-table w-full border-collapse text-sm">
+        <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className="border-b border-border-base text-left">
-            {columns.map((c) => (
-              <th
-                key={c.key}
-                scope="col"
-                className={`${pad} text-xs font-semibold uppercase tracking-wide text-text-muted ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : ''} ${c.className ?? ''}`}
-              >
-                {c.header}
-              </th>
+          <tr role="row" className="border-y border-border-base bg-surface-sunken">
+            {columns.map((c, i) => (
+              <th key={i} role="columnheader" scope="col" className={`px-2.5 py-2 text-xs first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5 font-semibold text-text-muted align-bottom ${align(c.type).replace('whitespace-nowrap', '')}`}>{c.header}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={rowKey(row)} className="border-b border-border-base last:border-0 hover:bg-ink-50/60 dark:hover:bg-ink-900/40">
-              {columns.map((c) => (
-                <td
-                  key={c.key}
-                  className={`${pad} align-top text-text-primary ${c.align === 'right' ? 'text-right' : c.align === 'center' ? 'text-center' : ''} ${c.className ?? ''}`}
-                >
-                  <span className={c.hideOnMobile ? 'hidden sm:inline' : undefined}>{c.render(row)}</span>
-                </td>
-              ))}
+            <tr role="row" key={rowKey(row)} className="border-b border-border-base last:border-0">
+              {columns.map((c, i) => {
+                const content = c.render ? c.render(row) : show(c.value(row), c.type)
+                return <td key={i} role="cell" data-label={c.header} data-empty={content === null || undefined} className={`px-2.5 py-2.5 first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5 align-top text-text-primary ${align(c.type)}`}>{content}</td>
+              })}
             </tr>
           ))}
         </tbody>
+        {totals && (
+          <tfoot>
+            <tr role="row" className="border-t-2 border-border-strong font-semibold">
+              {columns.map((c, i) => {
+                const content = show(c.total, c.type === 'date' ? 'text' : c.type)
+                return <td key={i} role="cell" data-label={i === 0 ? '' : c.header} data-empty={content === null || undefined} className={`px-2.5 py-2.5 first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5 ${align(c.type)}`}>{content}</td>
+              })}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
-  )
-}
-
-/**
- * Mobile-friendly record list: each row rendered as a card on small screens
- * where a wide table would be unusable.
- */
-export function RecordList<T>({
-  items,
-  renderItem,
-  rowKey,
-}: {
-  items: T[]
-  renderItem: (item: T) => ReactNode
-  rowKey: (item: T) => string
-}) {
-  return (
-    <ul className="divide-y divide-border-base">
-      {items.map((item) => (
-        <li key={rowKey(item)} className="px-4 py-3">
-          {renderItem(item)}
-        </li>
-      ))}
-    </ul>
   )
 }

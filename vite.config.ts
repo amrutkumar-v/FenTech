@@ -9,15 +9,15 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
         name: 'Finance Management System',
         short_name: 'Finance',
         description:
           'Private finance management: customers, accounts, ledgers, cashbook, reports.',
-        theme_color: '#0f5132',
-        background_color: '#f8faf9',
+        theme_color: '#0b0a12',
+        background_color: '#0b0a12',
         display: 'standalone',
         start_url: '/',
         icons: [
@@ -37,6 +37,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         // Never cache API traffic; API responses are handled by the app layer.
         runtimeCaching: [],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -51,11 +52,12 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, 'src'),
     },
   },
+  // Same origin as in production, so cookies and origin checks behave the same.
+  server: { proxy: { '/api': `http://127.0.0.1:${process.env.FMS_PORT ?? 8790}` } },
   test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}'],
-    css: false,
+    projects: [
+      { extends: true, test: { name: 'app', globals: true, environment: 'jsdom', setupFiles: ['./src/test/setup.ts'], include: ['src/**/*.test.{ts,tsx}'], css: false } },
+      { extends: true, test: { name: 'server', globals: true, environment: 'node', include: ['server/**/*.test.ts'], testTimeout: 30_000 } },
+    ],
   },
 })

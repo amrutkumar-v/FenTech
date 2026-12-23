@@ -1,70 +1,53 @@
-import { type ButtonHTMLAttributes, forwardRef } from 'react'
+import { type ButtonHTMLAttributes, type ReactNode, forwardRef } from 'react'
+import { Link, type LinkProps } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'outline'
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
+
+const variants: Record<Variant, string> = {
+  primary: 'bg-brand text-white hover:bg-brand-hover',
+  secondary: 'border border-border-base bg-surface-raised text-text-primary hover:border-border-strong hover:bg-surface-hover',
+  ghost: 'text-text-secondary hover:bg-surface-hover hover:text-text-primary',
+  danger: 'bg-danger-fill text-white hover:bg-danger-fill-hover',
+}
+const sizes: Record<Size, string> = {
+  sm: 'min-h-9 px-3 text-xs gap-1.5',
+  md: 'min-h-10 px-4 text-sm gap-2',
+  lg: 'min-h-11 px-5 text-base gap-2',
+}
+const look = (variant: Variant, size: Size, className: string) =>
+  `inline-flex items-center justify-center rounded-lg text-center font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
   size?: Size
   loading?: boolean
-  icon?: React.ReactNode
-}
-
-const variantCls: Record<Variant, string> = {
-  primary:
-    'bg-brand-700 text-white hover:bg-brand-800 active:bg-brand-900 disabled:bg-brand-200 dark:bg-brand-600 dark:hover:bg-brand-500 dark:disabled:bg-brand-900',
-  secondary:
-    'bg-ink-100 text-ink-900 hover:bg-ink-200 active:bg-ink-300 dark:bg-ink-800 dark:text-ink-100 dark:hover:bg-ink-700',
-  ghost:
-    'bg-transparent text-text-secondary hover:bg-ink-100 hover:text-text-primary dark:hover:bg-ink-800',
-  outline:
-    'border border-border-strong bg-surface text-text-primary hover:bg-ink-50 dark:hover:bg-ink-800',
-  danger:
-    'bg-red-700 text-white hover:bg-red-800 active:bg-red-900 disabled:bg-red-200 dark:bg-red-700 dark:hover:bg-red-600',
-}
-
-const sizeCls: Record<Size, string> = {
-  sm: 'h-8 px-3 text-xs gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
-  lg: 'h-12 px-6 text-base gap-2',
+  icon?: ReactNode
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'primary', size = 'md', loading, icon, className = '', children, disabled, ...rest },
-  ref,
+  { variant = 'primary', size = 'md', loading, icon, className = '', children, disabled, type = 'button', ...rest }, ref,
 ) {
   return (
-    <button
-      ref={ref}
-      disabled={disabled || loading}
-      className={`inline-flex items-center justify-center rounded-md font-medium transition-colors
-        focus-visible:outline-2 focus-visible:outline-brand-500 focus-visible:outline-offset-2
-        disabled:cursor-not-allowed disabled:opacity-70
-        ${variantCls[variant]} ${sizeCls[size]} ${className}`}
-      {...rest}
-    >
+    <button ref={ref} type={type} disabled={disabled || loading} aria-busy={loading || undefined} className={look(variant, size, className)} {...rest}>
       {loading ? <Loader2 className="size-4 animate-spin" aria-hidden /> : icon}
       {children}
     </button>
   )
 })
 
-export function IconButton({
-  label,
-  children,
-  className = '',
-  ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+/** A link that looks like a button. A button inside a link is invalid and is announced twice. */
+export function ButtonLink({ variant = 'primary', size = 'md', icon, className = '', children, ...rest }: LinkProps & { variant?: Variant; size?: Size; icon?: ReactNode }) {
+  return <Link className={look(variant, size, className)} {...rest}>{icon}{children}</Link>
+}
+
+export function IconButton({ label, className = '', type = 'button', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
   return (
     <button
-      aria-label={label}
-      title={label}
-      className={`inline-flex size-9 items-center justify-center rounded-md text-text-secondary
-        hover:bg-ink-100 hover:text-text-primary dark:hover:bg-ink-800 ${className}`}
+      type={type} aria-label={label} title={label}
+      className={`inline-flex size-10 shrink-0 items-center justify-center rounded-lg text-text-secondary transition-colors hover:bg-surface-hover hover:text-text-primary disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...rest}
-    >
-      {children}
-    </button>
+    />
   )
 }

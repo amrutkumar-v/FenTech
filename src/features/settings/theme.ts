@@ -1,26 +1,22 @@
-/** Theme handling: light / dark / system. Stored in localStorage. */
+/** Theme preference: light, dark or following the device. */
 export type ThemePref = 'light' | 'dark' | 'system'
 
 const KEY = 'fms.theme'
+const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
-export function applyStoredTheme(): void {
-  const pref = (localStorage.getItem(KEY) as ThemePref | null) ?? 'system'
-  applyTheme(pref)
+export function getThemePref(): ThemePref {
+  const stored = localStorage.getItem(KEY)
+  return stored === 'light' || stored === 'dark' ? stored : 'system'
 }
 
 export function applyTheme(pref: ThemePref): void {
-  const root = document.documentElement
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-  const dark = pref === 'dark' || (pref === 'system' && prefersDark)
-  root.classList.toggle('dark', dark)
+  const dark = pref === 'dark' || (pref === 'system' && darkQuery().matches)
+  document.documentElement.classList.toggle('dark', dark)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b0a12' : '#f7f6fb')
   localStorage.setItem(KEY, pref)
 }
 
-export function getThemePref(): ThemePref {
-  return (localStorage.getItem(KEY) as ThemePref | null) ?? 'system'
+export function initTheme(): void {
+  applyTheme(getThemePref())
+  darkQuery().addEventListener('change', () => applyTheme(getThemePref()))
 }
-
-window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
-  const pref = getThemePref()
-  if (pref === 'system') applyTheme('system')
-})

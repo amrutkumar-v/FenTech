@@ -1,160 +1,218 @@
+@import '@fontsource-variable/inter';
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans:
-    'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
-    'Helvetica Neue', Arial, sans-serif;
-  --font-mono:
-    ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas,
-    monospace;
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, monospace;
 
-  --color-brand-50: #e8f5ee;
-  --color-brand-100: #cfe8db;
-  --color-brand-200: #a0d1b8;
-  --color-brand-300: #6bb592;
-  --color-brand-400: #3d946d;
-  --color-brand-500: #1f7a55;
-  --color-brand-600: #0f5f40;
-  --color-brand-700: #0f5132;
-  --color-brand-800: #0c4028;
-  --color-brand-900: #08301e;
-  --color-brand-950: #041c12;
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
 
-  --color-ink-50: #f6f7f9;
-  --color-ink-100: #eceef2;
-  --color-ink-200: #d5d9e2;
-  --color-ink-300: #b0b8c8;
-  --color-ink-400: #8591a8;
-  --color-ink-500: #66748d;
-  --color-ink-600: #515d76;
-  --color-ink-700: #434d61;
-  --color-ink-800: #3a4252;
-  --color-ink-900: #333947;
-  --color-ink-950: #14171f;
+  --animate-fade-in: fade-in 140ms ease-out;
+  --animate-scale-in: scale-in 150ms ease-out;
+}
 
+/* Every colour is a role with one value per theme, so no page needs its own dark variant. */
+@theme inline {
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-hover: var(--surface-hover);
   --color-surface-sunken: var(--surface-sunken);
   --color-border-base: var(--border);
   --color-border-strong: var(--border-strong);
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-muted: var(--text-muted);
-
-  --radius-xs: 0.25rem;
-  --radius-sm: 0.375rem;
-  --radius-md: 0.5rem;
-  --radius-lg: 0.75rem;
-  --radius-xl: 1rem;
-
-  --shadow-card: 0 1px 2px 0 rgb(20 23 31 / 0.05);
-  --shadow-panel: 0 1px 3px 0 rgb(20 23 31 / 0.08),
-    0 1px 2px -1px rgb(20 23 31 / 0.08);
-  --shadow-popover: 0 4px 16px -2px rgb(20 23 31 / 0.14);
-
-  --animate-fade-in: fade-in 120ms ease-out;
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-ice: var(--ice);
+  --color-ice-soft: var(--ice-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-danger-fill: #c4213c;
+  --color-danger-fill-hover: #a81a32;
+  --shadow-card: var(--card-shadow);
+  --shadow-pop: var(--pop-shadow);
 }
 
-@keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
+/* Light */
 :root {
-  --surface: #ffffff;
+  --surface: #f7f6fb;
   --surface-raised: #ffffff;
-  --surface-sunken: #f4f6f5;
-  --border: #e2e6e4;
-  --border-strong: #c8cfcc;
-  --text-primary: #14171f;
-  --text-secondary: #434d61;
-  --text-muted: #66748d;
+  --surface-elevated: #ffffff;
+  --surface-hover: #f0edf9;
+  --surface-sunken: #f4f2fa;
+  --border: #e3dfef;
+  --border-strong: #928aa9;
+  --text-primary: #16121f;
+  --text-secondary: #463f58;
+  --text-muted: #665e7b;
+  --brand: #6d3ae0;
+  --brand-hover: #5b2bc9;
+  --accent: #5f2fd0;
+  --accent-soft: #efe9fe;
+  --ice: #0a658a;
+  --ice-soft: #e2f3fb;
+  --success: #0a6b44;
+  --success-soft: #e0f5eb;
+  --warning: #835000;
+  --warning-soft: #fdf1d8;
+  --error: #b3182f;
+  --error-soft: #fdeaec;
+  --chart-1: #6d3fe0;
+  --chart-2: #1597c9;
+  --chart-3: #e07a1f;
+  --chart-grid: #ebe8f3;
+  --card-shadow: 0 1px 2px rgb(22 18 31 / 0.05);
+  --pop-shadow: 0 16px 40px -8px rgb(22 18 31 / 0.25);
   color-scheme: light;
 }
 
+/* Obsidian */
 .dark {
-  --surface: #14171f;
-  --surface-raised: #1c202b;
-  --surface-sunken: #10131a;
-  --border: #2a3040;
-  --border-strong: #3d4558;
-  --text-primary: #f2f4f8;
-  --text-secondary: #b0b8c8;
-  --text-muted: #8591a8;
+  --surface: #0b0a12;
+  --surface-raised: #12101c;
+  --surface-elevated: #1a1727;
+  --surface-hover: #1f1b2f;
+  --surface-sunken: #0d0b15;
+  --border: #272338;
+  --border-strong: #6b6487;
+  --text-primary: #f4f2fb;
+  --text-secondary: #bdb7cf;
+  --text-muted: #958eac;
+  --brand: #7c4af0;
+  --brand-hover: #6d3ae0;
+  --accent: #b9a3ff;
+  --accent-soft: #241a45;
+  --ice: #84d5f2;
+  --ice-soft: #0f2a38;
+  --success: #58dba4;
+  --success-soft: #0d2c22;
+  --warning: #f8c25a;
+  --warning-soft: #33260e;
+  --error: #ff929d;
+  --error-soft: #3a151d;
+  --chart-1: #8b5cf6;
+  --chart-2: #2ba6d4;
+  --chart-3: #d97a1e;
+  --chart-grid: #232033;
+  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  --pop-shadow: 0 16px 40px -8px rgb(0 0 0 / 0.7);
   color-scheme: dark;
 }
 
-html,
-body,
-#root {
-  height: 100%;
+@keyframes fade-in {
+  from { opacity: 0.6; transform: translateY(2px); }
 }
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.97); }
+}
+
+html, body, #root { height: 100%; }
 
 body {
   margin: 0;
-  background-color: var(--surface-sunken);
+  background-color: var(--surface);
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 0.9375rem;
-  line-height: 1.5;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
+
+button:not(:disabled), [role='button'], select, summary { cursor: pointer; }
+button, a, select, input { touch-action: manipulation; }
 
 /* Amounts use tabular figures so columns align. */
-.num {
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1;
-}
+.num { font-variant-numeric: tabular-nums; }
 
 :focus-visible {
-  outline: 2px solid var(--color-brand-500);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 2px;
 }
 
-/* Scrollbars: subtle, consistent across light/dark. */
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
 }
 
-.print-only {
-  display: none;
+dialog::backdrop { background: rgb(8 7 14 / 0.6); }
+
+/* Tables become labelled cards on phones instead of scrolling sideways. */
+@media screen and (max-width: 639px) {
+  .stack-table, .stack-table tbody, .stack-table tfoot { display: block; }
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-table tr { display: block; padding: 0.625rem 1rem; }
+  .stack-table td {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 1rem;
+    padding: 0.1875rem 0 !important;
+    text-align: right !important;
+    overflow-wrap: anywhere;
+  }
+  .stack-table td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: left;
+  }
+  .stack-table td a { display: inline-block; padding-block: 0.25rem; }
+  .stack-table td:empty, .stack-table td[data-empty='true'] { display: none; }
+}
+
+.print-only { display: none; }
+
+@page {
+  size: A4;
+  margin: 14mm 12mm 16mm;
+  @bottom-right { content: 'Page ' counter(page) ' of ' counter(pages); font: 9pt sans-serif; color: #444; }
 }
 
 @media print {
-  .no-print {
-    display: none !important;
+  /* Always print dark text on white, whatever the screen theme. */
+  :root, .dark {
+    --surface: #fff; --surface-raised: #fff; --surface-elevated: #fff; --surface-hover: #fff; --surface-sunken: #fff;
+    --border: #c9c5d4; --border-strong: #888;
+    --text-primary: #000; --text-secondary: #222; --text-muted: #444;
+    --accent: #000; --accent-soft: #fff; --ice: #000; --ice-soft: #fff;
+    --success: #000; --success-soft: #fff; --warning: #000; --warning-soft: #fff; --error: #000; --error-soft: #fff;
+    --card-shadow: none;
+    color-scheme: light;
   }
-  .print-only {
-    display: block !important;
-  }
-  body {
-    background: #fff;
-    color: #000;
-  }
-  .print-page {
-    box-shadow: none !important;
-    border: none !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  table {
-    page-break-inside: auto;
-  }
-  tr {
-    page-break-inside: avoid;
-  }
-  thead {
-    display: table-header-group;
+  html, body, #root { height: auto; }
+  body { font-size: 10pt; }
+  .no-print { display: none !important; }
+  .print-only { display: block !important; }
+  .print-flat { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-scroll { overflow: visible !important; }
+  /* Tables must fit the paper: nothing can be scrolled into view there. */
+  .print-scroll table { font-size: 8pt; }
+  .print-scroll table th, .print-scroll table td { padding: 4px 5px; font-size: 8pt; }
+  .print-scroll table td * { font-size: inherit; }
+  tr, .avoid-break { break-inside: avoid; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  a { color: inherit; text-decoration: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

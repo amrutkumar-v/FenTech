@@ -1,7 +1,6 @@
 import {
   format,
   formatDistanceToNowStrict,
-  isToday,
   parseISO,
   startOfWeek,
   endOfWeek,
@@ -46,11 +45,6 @@ export function toISODate(date: Date): ISODate {
   return format(date, 'yyyy-MM-dd')
 }
 
-export function parseISOLocal(iso: ISODate): Date {
-  const [y, m, dd] = iso.split('-').map(Number)
-  return new Date(y ?? 1970, (m ?? 1) - 1, dd ?? 1)
-}
-
 /**
  * Resolve a named report period to an explicit range (SRS RPT-002).
  * Week starts Monday.
@@ -79,6 +73,8 @@ export function resolvePeriod(period: ReportPeriod, custom?: DateRange): DateRan
         to: toISODate(endOfMonth(prev)),
       }
     }
+    case 'this_year':
+      return { from: `${now.getFullYear()}-01-01`, to: `${now.getFullYear()}-12-31` }
     case 'custom':
       return custom ?? { from: toISODate(now), to: toISODate(now) }
   }
@@ -87,12 +83,4 @@ export function resolvePeriod(period: ReportPeriod, custom?: DateRange): DateRan
 export function periodLabel(range: DateRange): string {
   if (range.from === range.to) return formatDate(range.from)
   return `${formatDate(range.from)} – ${formatDate(range.to)}`
-}
-
-export function isSameDay(a: ISODate, b: ISODate): boolean {
-  return a === b
-}
-
-export function dateIsToday(iso: ISODate): boolean {
-  return isToday(parseISO(iso))
 }

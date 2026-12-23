@@ -1,4 +1,4 @@
-import Decimal from 'decimal.js'
+import { Decimal } from 'decimal.js'
 
 /**
  * Money utilities — ALL monetary math goes through decimal.js (SRS INT-004).
@@ -85,4 +85,12 @@ export function canonicalMoney(value: string | Decimal): string {
   const dec = d(value)
   if (dec.dp() > 2) return dec.toString()
   return dec.toFixed(2)
+}
+
+/** A typed amount as rupees and paise, or null when it is not an exact amount of zero or more. */
+export function readAmount(input: string): string | null {
+  const value = parseUserAmount(input)
+  if (value === null) return null
+  const dec = d(value)
+  return dec.lt(0) || dec.dp() > 2 || dec.gt('10000000000') ? null : dec.toFixed(2)
 }

@@ -26,9 +26,3 @@ function fallbackUuid(): string {
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
-
-/** Receipt numbers: RCP-YYYYMMDD-XXXX (display only; server is authoritative). */
-export function previewReceiptNo(dateCompact: string): string {
-  const rand = Math.floor(Math.random() * 9000) + 1000
-  return `RCP-${dateCompact}-${rand}`
-}
