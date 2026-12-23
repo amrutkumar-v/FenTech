@@ -1,0 +1,55 @@
+# Guide for the business owner
+
+The system runs on one Windows computer in your office. It keeps the records on that computer and sends nothing to anyone.
+
+**It starts locked.** You can add customers and look around, but it refuses every loan, payment, expense and cash entry until you have approved the calculation rules and an adviser has checked the legal requirements.
+
+## Install (once)
+
+1. Turn on **BitLocker** or **Device encryption** in the Windows settings. This protects the records if the computer is stolen.
+2. Install **Node.js** (the version marked LTS, 24 or newer) from https://nodejs.org.
+3. Copy the program folder to the computer, for example to `C:\Finance`.
+4. Open **Install.cmd** in that folder. If Windows shows a warning, choose *More info*, then *Run anyway*, but only if you got the folder from the person who prepared it for you.
+5. A text window opens for the backup settings. Fill in two folders, best on two different disks (one a USB disk), and a passphrase of at least 12 characters. Save and close it.
+6. **Write the passphrase on paper and keep it away from the computer.** Without it nobody can open a backup.
+7. Create the two users: the *operator* for daily work and the *administrator* for backups and settings. Passwords are not shown while you type.
+
+## Start and stop
+
+- Open **Start.cmd**. A black window appears, and then the browser opens http://localhost:8790. Keep the black window open.
+- To stop, press **Ctrl+C** in the black window or close it.
+- If you see *The system is already running*, just use the browser page that is already open.
+
+## Try it first
+
+In the program folder, type `cmd` in the address bar, press Enter, then type `npm run demo`. This opens a practice version with invented customers, kept apart from your records. The sign-in details are in the [README](../README.md). Close the real system first.
+
+## Before real work
+
+1. Print [the checklist](BUSINESS-VALIDATION.md) and go through it with the person who prepared the system. Compare the examples with loans you have already settled on paper.
+2. Give section C to a lawyer or chartered accountant.
+3. If an answer differs from what the system does, stop. The system has to be changed and tested first.
+4. When everything is signed: in the program folder type `cmd` in the address bar, press Enter, then type `npm run approve`. It asks who approved, when, and where the signed paper is kept. This is recorded permanently.
+5. Sign in as administrator: enter the business name, make a backup and test it (Settings, *Backup and data check*).
+
+`npm run lock` locks the system again at any time.
+
+## Every day and every week
+
+| When | What |
+| --- | --- |
+| Each payment | Record it at once and give the receipt |
+| Evening | Cashbook, *Count cash* |
+| Weekly | Administrator: *Backup and data check*. The last backup is recent and the data check passes |
+| Monthly | Test the newest backup and keep a copy outside the building |
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| The page does not open | Is the black window open? If not, open Start.cmd |
+| Power cut | Start again. Every confirmed entry is still there |
+| Wrong entry | Open it, choose *Reverse*, give a reason, and record it correctly |
+| Forgotten password | In the program folder: `npm run password` |
+| *Not uploaded* at the top | Those entries are only on this device. Keep the browser data and start the system |
+| Computer lost or broken | Install on a new computer and restore the backup: [Operations guide](OPERATIONS.md#when-something-goes-wrong) |

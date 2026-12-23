@@ -1,6 +1,10 @@
 # Operations guide
 
+For the person who looks after the computer. The short version for the owner is [OWNER-GUIDE.md](OWNER-GUIDE.md).
+
 ## Install
+
+On Windows, `Install.cmd` does steps 3 to 5 and `Start.cmd` does step 6.
 
 1. Install Node.js 24 or newer and copy this folder to the computer that will hold the records.
 2. Turn on disk encryption (BitLocker or Device Encryption on Windows). The database file itself is **not** encrypted; backups are.
@@ -11,7 +15,7 @@
    npm run build
    ```
 
-4. Create a file named `.env.local` here. Git ignores it.
+4. Copy `.env.example` to `.env.local` and fill it in. Git ignores that file.
 
    ```ini
    # Two folders on different disks. One should leave the building (USB disk or a synced folder).
@@ -25,6 +29,17 @@
 5. Run `npm run setup` to create the operator and the administrator.
 6. Run `npm start` and open http://localhost:8790.
 7. As administrator, fill in the business name (Settings), then open Settings → Backup and data check: back up, then test the newest backup.
+
+### The approval lock
+
+A new system refuses every entry that concerns money, accounts, terms or collateral (HTTP 423). Customers, settings, backups and reports work. The server decides this, so entries sent later from a device are refused too; they stay on that device under "Entries on this device" and can be sent again.
+
+- `npm run approve` unlocks it after the signed [checklist](BUSINESS-VALIDATION.md). It asks for the names, the dates and where the paper is kept.
+- `npm run lock` locks it again and asks for a reason.
+- Both are written to the audit trail and cannot be deleted. They are part of every backup: restoring a backup from before the approval locks the system again.
+- `RULES_VERSION` in `server/approval.ts` must be raised whenever a calculation rule changes. Older approvals then stop counting.
+
+This lock prevents real entries by mistake. It cannot stop somebody who controls the computer and answers the questions falsely.
 
 The server must be running for the app to work. To start it with Windows, add a Task Scheduler task "At log on" that runs `npm start` in this folder.
 

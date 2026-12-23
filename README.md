@@ -25,7 +25,9 @@ To start the demo afresh, stop it and delete the files `data/demo.sqlite*`.
 
 ## Real use
 
-Follow [docs/OPERATIONS.md](docs/OPERATIONS.md). Before entering real loans, the business owner should go through [docs/BUSINESS-VALIDATION.md](docs/BUSINESS-VALIDATION.md).
+On Windows, open `Install.cmd` once and then `Start.cmd`. The [owner's guide](docs/OWNER-GUIDE.md) explains it step by step; [docs/OPERATIONS.md](docs/OPERATIONS.md) has the details.
+
+**Real entries are locked.** The server refuses loans, payments and every other money entry until the owner has approved the [calculation rules and decisions](docs/BUSINESS-VALIDATION.md), an adviser has checked the legal points, and this is recorded with `npm run approve`. No approval has been given so far.
 
 ## Rules the system keeps
 
@@ -44,6 +46,7 @@ Follow [docs/OPERATIONS.md](docs/OPERATIONS.md). Before entering real loans, the
 | `npm start` | Run the real system |
 | `npm run demo` | Run with invented records |
 | `npm run setup` | Create the two users |
+| `npm run approve` / `npm run lock` | Record the owner's approval, or withdraw it |
 | `npm run password` | Set a forgotten password |
 | `npm run backup` / `verify-backup -- <file>` / `restore -- <file>` | Backup and recovery |
 | `npm run check` | Recalculate balances and look for damaged records |
@@ -60,4 +63,4 @@ Follow [docs/OPERATIONS.md](docs/OPERATIONS.md). Before entering real loans, the
 | `src/offline` | Entries waiting on the device |
 | `src/api`, `src/domain` | Shared types and server calls |
 
-More: [API](docs/API.md) · [SRS traceability](docs/SRS-TRACEABILITY.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md)
+More: [Readiness report](docs/READINESS-REPORT.md) · [API](docs/API.md) · [SRS traceability](docs/SRS-TRACEABILITY.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md)

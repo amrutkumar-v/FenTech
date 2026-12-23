@@ -284,6 +284,15 @@ const MIGRATIONS: string[] = [
     BEGIN SELECT RAISE(ABORT, 'the account is closed'); END;
   ${appendOnlyTriggers}
   `,
+  `
+  -- The newest row counts. See server/approval.ts.
+  CREATE TABLE owner_approvals (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL CHECK (kind IN ('granted','withdrawn')),
+    rules_version INTEGER NOT NULL, details TEXT NOT NULL, created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE TRIGGER owner_approvals_no_update BEFORE UPDATE ON owner_approvals BEGIN SELECT RAISE(ABORT, 'owner_approvals is append-only'); END;
+  CREATE TRIGGER owner_approvals_no_delete BEFORE DELETE ON owner_approvals BEGIN SELECT RAISE(ABORT, 'owner_approvals is append-only'); END;
+  `,
 ]
 
 export const SCHEMA_VERSION = MIGRATIONS.length

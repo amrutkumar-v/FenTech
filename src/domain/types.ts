@@ -383,6 +383,8 @@ export interface BusinessProfile {
 
 export interface AppMeta {
   demo: boolean
+  /** Real entries are refused until the owner's approval is recorded. */
+  locked: boolean
   setupRequired: boolean
 }
 

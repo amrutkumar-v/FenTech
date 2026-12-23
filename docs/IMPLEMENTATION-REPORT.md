@@ -1,6 +1,6 @@
 # Implementation report
 
-State on 23 December 2026, branch `upgrade/production-readiness`.
+State on 23 December 2026, release 1.0.0.
 
 ## What changed
 
@@ -17,29 +17,11 @@ The first version was a set of screens over a pretend backend that kept its reco
 - Interest received before any was charged no longer lowers the total owed. It is shown as an unmatched credit.
 - A cancelled entry is ignored for interest as well. A test in the browser had shown a cancelled payment still lowering interest for the days in between (₹792 instead of ₹1,159).
 
-## Tests
+## Release 1.0.0
 
-| Check | Result |
-| --- | --- |
-| Engine, app and offline tests | 63 passed |
-| Ledger, HTTP, storage and import tests | 40 passed |
-| Type check, lint, production build | Clean |
-| Full loan in the browser: customer to closure | Passed; interest matched by hand |
-| 200 payments sent, server killed after 30 were confirmed, all sent again | All 30 kept; 200 entries, total exact, none twice |
-| Backup, wrong passphrase, damaged file, restore | As expected; restored totals equal |
-| 36 pages at desktop and phone width | No page wider than the screen |
-| PDF of 9 pages | Everything fits on A4 |
-| Excel file opened with a second program (openpyxl) | Numbers and dates correct |
-| 500 accounts, 10,500 entries | Slowest report 0.8 s |
+- **Approval lock**: real money entries are refused by the server until the owner's approval is recorded (`server/approval.ts`).
+- **Start lock**: the old lock file remembered a process number. After a power cut Windows could give that number to another program, and the system then refused to start. It now uses a lock the operating system frees by itself (`server/lock.ts`).
+- **Build tool warnings**: patched versions of `glob` and `minimatch` are set in `package.json` under `overrides`. The built app is byte for byte the same as before.
+- Messages about terms and interest show dates in the usual form.
 
-All with invented data, on one Windows computer with one Chromium-based browser.
-
-## Known limits
-
-- SRS v1.1 was not available; the work follows v1.0.
-- No business rule has been approved yet, and compound interest is not calculated. See [BUSINESS-VALIDATION.md](BUSINESS-VALIDATION.md).
-- Not tested: a real phone, Safari or Firefox, a real printer, an HTTPS proxy, weeks of continuous use.
-- The database file is not encrypted by the app. Use disk encryption.
-- One computer holds the live records. If it is off, other devices can only collect entries.
-- `npm audit` lists 4 moderate findings in a build tool (`minimatch`, through `vite-plugin-pwa`). It is not part of the running server or the app in the browser. The only fix offered is a breaking downgrade.
-- There is no regulatory certification and no independent review of security or accounting.
+Test results and known limits: [READINESS-REPORT.md](READINESS-REPORT.md).

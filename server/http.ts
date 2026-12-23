@@ -5,6 +5,7 @@ import { isIP } from 'node:net'
 import { can, type Permission } from '../src/domain/permissions.ts'
 import type { Session, User } from '@/domain/types'
 import type { Config } from './config.ts'
+import { isApproved, LOCKED_MESSAGE, needsApproval } from './approval.ts'
 import { Auth, type ActiveSession } from './auth.ts'
 import { Backups } from './backup.ts'
 import { Books } from './books.ts'
@@ -241,7 +242,7 @@ export function createHttpServer(app: App): Server {
       const origin = req.headers.origin
       if (origin && origin !== config.publicOrigin && !(URL.canParse(origin) && new URL(origin).host === req.headers.host)) throw forbidden()
     }
-    if (path === '/meta' && method === 'GET') return send(res, 200, { demo: config.demo, setupRequired: auth.userCount() < 2 })
+    if (path === '/meta' && method === 'GET') return send(res, 200, { demo: config.demo, locked: !config.demo && !isApproved(app.db), setupRequired: auth.userCount() < 2 })
     if (path === '/auth/login' && method === 'POST') {
       const b = (await readBody(req, 10_000)) as { email?: unknown; password?: unknown }
       if (typeof b.email !== 'string' || typeof b.password !== 'string' || b.password.length > 1000) throw invalid('Enter your email and password.')
@@ -282,6 +283,7 @@ export function createHttpServer(app: App): Server {
       pathExists = true
       if (route.method !== method) continue
       if (!can(session.user.role, route.permission)) throw forbidden()
+      if (method !== 'GET' && !config.demo && needsApproval(route.permission, path) && !isApproved(app.db)) throw new AppError(423, LOCKED_MESSAGE)
       let p: string[]
       try {
         p = m.slice(1).map(decodeURIComponent)

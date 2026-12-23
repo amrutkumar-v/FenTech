@@ -1,40 +1,32 @@
-import { closeSync, existsSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs'
+import { isApproved } from './approval.ts'
 import { loadConfig } from './config.ts'
 import { Clock } from './core.ts'
 import { Db } from './db.ts'
 import { seedDemo } from './demo.ts'
 import { createApp, createHttpServer } from './http.ts'
+import { lockDatabase } from './lock.ts'
 
 const config = loadConfig()
-const lock = `${config.dbPath}.lock`
-
-const app = createApp(new Db(config.dbPath), new Clock(config.timeZone), config)
-if (existsSync(lock)) {
-  const pid = Number(readFileSync(lock, 'utf8'))
-  let running = false
-  try {
-    running = pid !== process.pid && process.kill(pid, 0)
-  } catch { /* that process is gone */ }
-  if (running) {
-    console.error(`Another server (process ${pid}) already uses this database. Stop it first, or delete ${lock} if you are sure none is running.`)
-    process.exit(1)
-  }
+// Before the database is opened: a second server must not touch it.
+const lock = lockDatabase(config.dbPath)
+if (!lock) {
+  console.error('The system is already running for this database. Close the other window first.')
+  process.exit(1)
 }
-const fd = openSync(lock, 'w')
-writeSync(fd, String(process.pid))
-closeSync(fd)
+const app = createApp(new Db(config.dbPath), new Clock(config.timeZone), config)
 
 if (config.demo && app.auth.userCount() === 0) seedDemo(app)
 
 const server = createHttpServer(app)
 server.on('error', (err) => {
   console.error(`The server could not start: ${err.message}`)
-  rmSync(lock, { force: true })
+  lock.release()
   process.exit(1)
 })
 server.listen(config.port, config.host, () => {
   console.log(`Finance Management System${config.demo ? ' (DEMO data)' : ''}: ${config.publicOrigin ?? `http://localhost:${config.port}`}`)
   if (app.auth.userCount() < 2) console.log('No users yet. Run "npm run setup" in another window.')
+  if (!config.demo && !isApproved(app.db)) console.log('LOCKED: no real entries until the owner\'s approval is recorded. See docs/BUSINESS-VALIDATION.md.')
   if (!config.demo && !app.backups.status().configured) console.log('WARNING: backups are not set up. See docs/OPERATIONS.md.')
 })
 
@@ -59,7 +51,7 @@ const stop = () => {
   stopping = true
   server.close(() => {
     app.db.close()
-    rmSync(lock, { force: true })
+    lock.release()
     process.exit(0)
   })
   server.closeIdleConnections()

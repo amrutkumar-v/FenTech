@@ -5,6 +5,7 @@ import { request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { grantApproval, isApproved, RULES_VERSION, withdrawApproval } from './approval.ts'
 import { Clock } from './core.ts'
 import { createHttpServer } from './http.ts'
 import { kit, PASSWORD, PHOTO, type Kit } from './testkit.ts'
@@ -56,7 +57,7 @@ describe('HTTP: sign-in, permissions and request checks', () => {
       expect((await call('GET', `/api${path}`)).status, path).toBe(401)
     }
     expect((await call('GET', '/api/customers', { cookie: 'fms=guess' })).status).toBe(401)
-    expect((await call('GET', '/api/meta')).data).toEqual({ demo: false, setupRequired: false })
+    expect((await call('GET', '/api/meta')).data).toEqual({ demo: false, locked: true, setupRequired: false })
     expect((await call('GET', '/api/auth/session')).data).toBeNull()
   })
 
@@ -131,7 +132,41 @@ describe('HTTP: sign-in, permissions and request checks', () => {
     expect(k.app.books.customerRow('cus_http_0001').name).toBe('A')
   })
 
+  it('locks real entries until the approval is recorded, and again after it is withdrawn', async () => {
+    const op = (await signIn('operator')).session
+    const admin = (await signIn('admin')).session
+    const customerId = k.customer()
+    const accountId = k.account({ customerId })
+    const txn = { id: 'txn_lock_0001', customerId, accountId, type: 'disbursement', amount: '10', date: '2026-04-01', method: 'cash' }
+    for (const path of ['/accounts', `/accounts/${accountId}/terms`, `/accounts/${accountId}/interest`, `/accounts/${accountId}/schedule`, `/accounts/${accountId}/close`,
+      `/accounts/${accountId}/cancel`, '/transactions', '/transactions/x/reverse', '/collateral/x/photos', '/collateral/x/release', '/schedules/x/follow-up',
+      '/cashbook/opening', '/cashbook/2026-04-01/count', '/expenses', '/expenses/x/reverse']) {
+      expect((await call('POST', `/api${path}`, { cookie: op, body: txn })).status, path).toBe(423)
+    }
+    expect((await call('POST', '/api/import/legacy', { cookie: admin, body: {} })).status).toBe(423)
+    expect(k.app.books.entries()).toHaveLength(0)
+    expect((await call('GET', '/api/reports/outstanding', { cookie: op })).status).toBe(200)
+    expect((await call('POST', '/api/customers', { cookie: op, body: { id: 'cus_lock_0001', name: 'A', phone: '1' } })).status).toBe(200)
+
+    const approval = { owner: 'Test Owner', ownerDate: '2026-03-30', adviser: 'Test Adviser', adviserDate: '2026-03-31', document: 'test' }
+    expect(() => grantApproval(k.app.db, k.app.clock, { ...approval, adviser: ' ' })).toThrow(/missing/)
+    expect(() => grantApproval(k.app.db, k.app.clock, { ...approval, ownerDate: '2026-04-02' })).toThrow(/future/)
+    expect((await call('GET', '/api/meta')).data.locked).toBe(true)
+    grantApproval(k.app.db, k.app.clock, approval)
+    expect((await call('GET', '/api/meta')).data.locked).toBe(false)
+    expect((await call('POST', '/api/transactions', { cookie: op, body: txn })).status).toBe(200)
+    expect(() => k.app.db.run('DELETE FROM owner_approvals')).toThrow(/append-only/)
+
+    withdrawApproval(k.app.db, k.app.clock, 'test')
+    expect((await call('POST', '/api/transactions', { cookie: op, body: { ...txn, id: 'txn_lock_0002', amount: '11' } })).status).toBe(423)
+    // An approval of older rules does not count.
+    k.app.db.insert('owner_approvals', { kind: 'granted', rules_version: RULES_VERSION - 1, details: '{}', created_at: 'x' })
+    expect(isApproved(k.app.db)).toBe(false)
+    expect(k.app.reports.integrity().ok).toBe(true)
+  })
+
   it('handles broken input without leaking details', async () => {
+    grantApproval(k.app.db, k.app.clock, { owner: 'T', ownerDate: '2026-03-30', adviser: 'T', adviserDate: '2026-03-30', document: 'T' })
     const c = (await signIn('operator')).session
     expect((await call('POST', '/api/customers', { cookie: c, raw: '{oops' })).status).toBe(400)
     expect((await call('POST', '/api/customers', { cookie: c, raw: '[1]' })).status).toBe(422)

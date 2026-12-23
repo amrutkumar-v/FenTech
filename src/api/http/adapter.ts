@@ -74,6 +74,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       if (path !== '/auth/login') onUnauthorized()
       throw ApiError.unauthorized(message)
     case 403:
+    case 423: // locked until the owner's approval; a waiting entry stays on the device
       throw ApiError.forbidden(message)
     case 404:
       throw new ApiError('not_found', text1, { status: 404 })

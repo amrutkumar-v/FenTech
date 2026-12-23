@@ -44,7 +44,7 @@ export function loadConfig(): Config {
     backupDirs: demo
       ? [resolve(root, 'data/demo-backups')]
       : (env.FMS_BACKUP_DIRS ?? '').split(';').map((s) => s.trim()).filter(Boolean).map((s) => resolve(root, s)),
-    backupPassphrase: demo ? 'demo-only-passphrase' : (env.FMS_BACKUP_PASSPHRASE ?? null),
+    backupPassphrase: demo ? 'demo-only-passphrase' : (env.FMS_BACKUP_PASSPHRASE || null),
     backupEveryHours: num('FMS_BACKUP_EVERY_HOURS', 0),
     demo,
   }

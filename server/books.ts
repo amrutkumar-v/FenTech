@@ -7,7 +7,7 @@ import {
   type Components, type MatchedLine, type PrincipalEvent, type ScheduleLine, type TermsVersion,
 } from '../src/finance/engine.ts'
 import type { Db } from './db.ts'
-import type { Clock } from './core.ts'
+import { plainDate, type Clock } from './core.ts'
 import { notFound } from './errors.ts'
 
 export const TYPE_LABEL: Record<FinanceType, string> = {
@@ -241,7 +241,7 @@ export class Books {
       )!.n
       if (late > 0) {
         result.notes.push(
-          `${late} principal ${late === 1 ? 'entry was' : 'entries were'} recorded after interest was posted up to ${through}, but dated earlier. ` +
+          `${late} principal ${late === 1 ? 'entry was' : 'entries were'} recorded after interest was posted up to ${plainDate(through)}, but dated earlier. ` +
           'The posted interest does not include this. To recalculate, reverse the latest interest charge and post it again.',
         )
       }

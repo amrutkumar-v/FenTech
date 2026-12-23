@@ -4,9 +4,12 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSyn
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { decrypt, encrypt, restore, verifyBackup } from './backup.ts'
+import { isApproved } from './approval.ts'
 import { Db } from './db.ts'
+import { lockDatabase } from './lock.ts'
 import { importLegacy } from './legacy.ts'
 import { kit, PASSWORD, SIMPLE } from './testkit.ts'
 
@@ -67,6 +70,37 @@ describe('storage guards', () => {
     expect(k.app.books.entries()).toHaveLength(confirmed)
     expect(k.app.reports.integrity().checks.filter((c) => !c.ok)).toEqual([])
     k.app.db.close()
+  })
+
+  it('upgrades a version 1 database, keeps its entries and a copy, and locks it', () => {
+    const path = join(dir, 'v1.sqlite')
+    const k = kit('2026-04-01', { path })
+    const account = k.account()
+    k.disburse(account, '10000', '2026-04-01')
+    const before = JSON.stringify(k.app.db.all('SELECT * FROM transactions'))
+    k.app.db.run('DROP TABLE owner_approvals')
+    k.app.db.run('PRAGMA user_version = 1')
+    k.app.db.close()
+
+    const next = kit('2026-04-02', { path })
+    expect(JSON.stringify(next.app.db.all('SELECT * FROM transactions'))).toBe(before)
+    expect(isApproved(next.app.db)).toBe(false)
+    expect(next.app.reports.integrity().ok).toBe(true)
+    next.app.db.close()
+    expect(readdirSync(dir).filter((f) => f.startsWith('v1.sqlite.before-v2-'))).toHaveLength(1)
+  })
+
+  it('allows one server per database, and a killed one leaves no lock behind', async () => {
+    const path = join(dir, 'l.sqlite')
+    const hold = `const { lockDatabase } = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, 'lock.ts')).href)}); globalThis.l = lockDatabase(${JSON.stringify(path)}); console.log('held'); setInterval(() => {}, 1000)`
+    const child = spawn(process.execPath, ['--input-type=module', '-e', hold], { stdio: ['ignore', 'pipe', 'inherit'] })
+    await once(child.stdout, 'data')
+    expect(lockDatabase(path)).toBeNull()
+    child.kill('SIGKILL')
+    await once(child, 'exit')
+    const mine = lockDatabase(path)
+    expect(mine).not.toBeNull()
+    mine!.release()
   })
 
   it('refuses a database from a newer version and keeps it unchanged', () => {

@@ -6,7 +6,7 @@ Served under `/api` by the same process as the app. JSON in and out; types are i
 - **Changes** (anything but GET) must send the header `X-FMS-Client: 1`.
 - **Money** is a decimal string in rupees (`"1250.50"`), dates are `yyyy-MM-dd`.
 - **Repeats**: new records carry an ID made by the client. The same ID and content again returns the first result; the same ID with other content is refused.
-- **Errors**: `{ message, fields? }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict or possible duplicate (send `confirmDuplicate: true` to go ahead), 413 too large, 422 a rule was broken, 429 too many sign-in attempts.
+- **Errors**: `{ message, fieldErrors? }`. 401 not signed in, 403 not allowed, 404 not found, 409 conflict or possible duplicate (send `confirmDuplicate: true` to go ahead), 413 too large, 422 a rule was broken, 423 real entries are locked until the owner's approval is recorded, 429 too many sign-in attempts.
 
 Without sign-in: `GET /meta`, `POST /auth/login`, `GET /auth/session`. Signed in: `POST /auth/logout`.
 

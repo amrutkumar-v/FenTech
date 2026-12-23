@@ -10,6 +10,8 @@
     "demo": "node --env-file=server/demo.env server/main.ts",
     "setup": "node server/cli.ts setup",
     "password": "node server/cli.ts password",
+    "approve": "node server/cli.ts approve",
+    "lock": "node server/cli.ts lock",
     "backup": "node server/cli.ts backup",
     "verify-backup": "node server/cli.ts verify",
     "restore": "node server/cli.ts restore",
@@ -51,6 +53,14 @@
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.5",
     "workbox-window": "^7.4.1"
+  },
+  "overrides": {
+    "workbox-build": {
+      "glob": {
+        ".": "^14.0.6",
+        "minimatch": "^11.0.8"
+      }
+    }
   },
   "engines": {
     "node": ">=24"

@@ -261,17 +261,17 @@ export class Commands {
       }
       this.notFuture(v.effectiveFrom, 'effectiveFrom')
       if (v.effectiveFrom < current.effectiveFrom) {
-        throw invalid(`New terms cannot start before the current terms (${current.effectiveFrom}).`, { effectiveFrom: `On or after ${current.effectiveFrom}` })
+        throw invalid(`New terms cannot start before the current terms (${plainDate(current.effectiveFrom)}).`, { effectiveFrom: `On or after ${plainDate(current.effectiveFrom)}` })
       }
       const through = this.books.chargedThrough(accountId)
       if (through && v.effectiveFrom < through) {
-        throw invalid(`Interest is already posted up to ${through}. New terms must start on or after that date.`, { effectiveFrom: `On or after ${through}` })
+        throw invalid(`Interest is already posted up to ${plainDate(through)}. New terms must start on or after that date.`, { effectiveFrom: `On or after ${plainDate(through)}` })
       }
       const boundary = boundaryProblem(current, v.effectiveFrom)
       if (boundary) {
         throw invalid(
-          `The current terms charge whole periods. Start the new terms on ${boundary.before} or ${boundary.after}, so that no period is left without a rule.`,
-          { effectiveFrom: `Use ${boundary.before} or ${boundary.after}` },
+          `The current terms charge whole periods. Start the new terms on ${plainDate(boundary.before)} or ${plainDate(boundary.after)}, so that no period is left without a rule.`,
+          { effectiveFrom: `Use ${plainDate(boundary.before)} or ${plainDate(boundary.after)}` },
         )
       }
       this.insertTerms(actor, accountId, next, v, v.changedReason)
@@ -394,7 +394,7 @@ export class Commands {
       }
       const result = this.post(actor, account, {
         id: v.id, type: 'adjustment', sign: 1, parts: { principal: 0, interest: v.expectedAmount, other: 0 }, date: v.asOf, method: 'non_cash',
-        notes: `Interest for ${calc.from} to ${calc.to}`,
+        notes: `Interest for ${plainDate(calc.from)} to ${plainDate(calc.to)}`,
       })
       this.db.insert('interest_charges', { transaction_id: v.id, account_id: accountId, period_from: calc.from, period_to: calc.to, breakdown: JSON.stringify(calc) })
       this.log(actor, 'interest.post', 'transaction', v.id, { change: `${result.receiptNo}: ${calc.amount} for ${calc.from} to ${calc.to}` })

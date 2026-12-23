@@ -231,7 +231,7 @@ describe('customers, accounts and terms', () => {
     expect(k.app.books.interest(acc).amount).toBe('300.00') // April 200 + May 100
     expect(() => change({ expectedVersionNo: 1, rateValue: '3' })).toThrow(/another device/)
     k.app.commands.postInterest(k.operator, acc, { id: k.id('txn'), asOf: '2026-06-01', expectedAmount: '300' })
-    expect(() => change({ effectiveFrom: '2026-05-15', rateValue: '3' })).toThrow(/already posted up to 2026-06-01/)
+    expect(() => change({ effectiveFrom: '2026-05-15', rateValue: '3' })).toThrow(/already posted up to 01 Jun 2026/)
     expect(() => change({ effectiveFrom: '2026-07-01' })).toThrow(/future/)
   })
 

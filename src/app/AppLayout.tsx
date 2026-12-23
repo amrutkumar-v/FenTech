@@ -92,7 +92,7 @@ export function AppLayout() {
   const location = useLocation()
   const [drawer, setDrawer] = useState(false)
   const main = useRef<HTMLElement>(null)
-  const meta = useQuery({ queryKey: ['meta'], queryFn: () => getApi().getMeta(), staleTime: Infinity })
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => getApi().getMeta(), staleTime: 60_000, refetchOnWindowFocus: true })
   const waiting = status.pending + status.failed + status.conflicts
 
   useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
@@ -142,6 +142,7 @@ export function AppLayout() {
         </header>
 
         {meta.data?.demo && <p className="no-print bg-ice-soft px-4 py-1.5 text-center text-xs font-medium text-ice">Demonstration with invented records. Do not enter real customers here.</p>}
+        {meta.data?.locked && <p role="status" className="no-print bg-warning-soft px-4 py-1.5 text-center text-xs font-medium text-warning">Real entries are locked. The business owner must first approve the calculation rules, and the legal requirements must be checked.</p>}
         {!status.online && (
           <p role="status" className="no-print flex items-center justify-center gap-2 bg-warning-soft px-4 py-1.5 text-center text-xs font-medium text-warning">
             <WifiOff className="size-3.5 shrink-0" aria-hidden />
