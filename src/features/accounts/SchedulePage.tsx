@@ -72,7 +72,7 @@ function ScheduleForm({ account, current }: { account: AccountSummary; current: 
       <Card>
         <CardHeader title="Spread equally" subtitle={`${FREQUENCY_TEXT[frequency]} instalments, as agreed. The last one takes any paise left over.`} />
         <CardBody className="space-y-4 pt-0 sm:pt-0">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <Field label="First due date" htmlFor="first"><Input id="first" type="date" min={account.startDate} value={first} onChange={(e) => setFirst(e.target.value)} /></Field>
             <Field label="Instalments" htmlFor="count"><Input id="count" inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} /></Field>
             <Field label="Principal (₹)" htmlFor="sp"><MoneyInput id="sp" value={principal} onChange={setPrincipal} /></Field>

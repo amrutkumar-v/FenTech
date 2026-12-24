@@ -23,7 +23,7 @@ export function Field({ label, htmlFor, required, hint, error, children, classNa
   )
 }
 
-const base = `w-full min-w-0 rounded-lg border border-border-strong bg-surface-raised px-3 py-2.5 text-base sm:text-sm text-text-primary
+const base = `w-full min-w-0 rounded-lg border border-border-strong bg-surface-raised px-3 py-2.5 text-base text-text-primary transition-[border-color,box-shadow] duration-150 sm:text-sm
   placeholder:text-text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/40
   disabled:cursor-not-allowed disabled:bg-surface-sunken disabled:text-text-muted aria-[invalid=true]:border-error`
 
@@ -40,12 +40,12 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
 })
 
 export function MoneyInput({ value, onChange, ...rest }: Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange'> & { value: string; onChange: (v: string) => void }) {
-  return <Input inputMode="decimal" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} className="num" {...rest} />
+  return <Input inputMode="decimal" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} {...rest} className={`num ${rest.className ?? ''}`} />
 }
 
 export function Check({ checked, onChange, children, disabled }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode; disabled?: boolean }) {
   return (
-    <label className="flex items-start gap-2.5 text-sm text-text-secondary">
+    <label className="flex min-h-6 cursor-pointer items-start gap-2.5 text-sm text-text-secondary">
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-brand" />
       <span>{children}</span>
     </label>
@@ -57,11 +57,11 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
   label: string; value: T; options: readonly { id: T; label: string }[]; onChange: (v: T) => void; className?: string
 }) {
   return (
-    <div role="group" aria-label={label} className={`inline-flex max-w-full flex-wrap gap-0.5 rounded-lg border border-border-base bg-surface-sunken p-0.5 ${className}`}>
+    <div role="group" aria-label={label} className={`inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-border-base bg-surface-sunken p-1 [scrollbar-width:none] ${className}`}>
       {options.map((o) => (
         <button
           key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
-          className={`min-h-8 rounded-md px-3 text-xs font-medium transition-colors ${value === o.id ? 'bg-brand text-white' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
+          className={`min-h-8 shrink-0 whitespace-nowrap rounded-md px-3 text-[0.8125rem] font-medium transition-colors focus-visible:-outline-offset-2 ${value === o.id ? 'bg-brand text-white shadow-card' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
         >
           {o.label}
         </button>

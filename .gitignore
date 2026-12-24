@@ -27,3 +27,6 @@ dist-ssr
 data/
 *.fmsbackup
 *.sqlite*
+
+# Built demonstration
+demo/out

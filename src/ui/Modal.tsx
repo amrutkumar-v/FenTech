@@ -24,15 +24,15 @@ export function Modal({ open, onClose, title, children, footer, wide }: {
     <dialog
       ref={ref} aria-labelledby={id}
       onCancel={(e) => { e.preventDefault(); onClose?.() }}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] animate-scale-in overflow-y-auto rounded-xl border border-border-base bg-surface-elevated p-0 text-text-primary shadow-pop"
+      className="m-auto mb-0 max-h-[calc(100dvh-1.5rem)] w-full animate-sheet-in overflow-hidden rounded-t-2xl border border-border-base bg-surface-elevated p-0 text-text-primary shadow-pop open:flex open:flex-col max-sm:max-w-none! sm:mb-auto sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:animate-scale-in sm:rounded-2xl"
       style={{ maxWidth: wide ? '48rem' : '32rem' }}
     >
-      <div className="flex items-center justify-between gap-3 px-5 pt-4">
-        <h2 id={id} className="text-base font-semibold">{title}</h2>
+      <div className="flex shrink-0 items-center justify-between gap-3 pb-1 pl-5 pr-3 pt-3">
+        <h2 id={id} className="py-1.5 text-lg font-semibold tracking-tight">{title}</h2>
         {onClose && <IconButton label="Close" onClick={onClose}><X className="size-4" aria-hidden /></IconButton>}
       </div>
-      <div className="px-5 py-4">{children}</div>
-      {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-border-base px-5 py-3">{footer}</div>}
+      <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-5 pt-2">{children}</div>
+      {footer && <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border-base bg-surface-sunken px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 max-sm:*:flex-1">{footer}</div>}
     </dialog>
   )
 }

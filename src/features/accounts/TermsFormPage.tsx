@@ -50,7 +50,7 @@ function TermsFormInner({ account }: { account: AccountSummary }) {
     <form onSubmit={(e) => void onSubmit(e)} noValidate>
       <Card><CardBody className="space-y-4">
         <Notice>Version {current.versionNo} (from {formatDate(current.effectiveFrom)}) stays on record. The new terms count from the date below; interest already posted does not change.</Notice>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="New terms from" htmlFor="effectiveFrom" required error={errors.effectiveFrom}><Input id="effectiveFrom" type="date" min={current.effectiveFrom} value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} /></Field>
           <Field label="Reason for the change" htmlFor="changedReason" required error={errors.changedReason}><Input id="changedReason" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
         </div>

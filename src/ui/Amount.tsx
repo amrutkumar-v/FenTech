@@ -12,6 +12,12 @@ export function Amount({ value, className = '', signed, muted, strong }: {
   )
 }
 
+/** An amount shown large. The paise are set smaller, so the rupees are read first. */
+export function BigAmount({ text }: { text: string }) {
+  const dot = text.lastIndexOf('.')
+  return dot < 0 ? <span className="num">{text}</span> : <span className="num whitespace-nowrap">{text.slice(0, dot)}<span className="text-[0.7em] font-medium text-text-muted">{text.slice(dot)}</span></span>
+}
+
 export function AmountLine({ label, value, strong, signed }: { label: string; value: string | null; strong?: boolean; signed?: boolean }) {
   return (
     <div className={`flex items-baseline justify-between gap-3 py-1 text-sm ${strong ? 'mt-1 border-t border-border-base pt-2 font-semibold' : ''}`}>

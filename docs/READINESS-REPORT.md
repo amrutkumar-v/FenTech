@@ -1,6 +1,6 @@
-# Final acceptance report, version 1.0.1
+# Final acceptance report, version 1.0.2
 
-24 December 2026. The acceptance audit was made on 1.0.0. Version 1.0.1 corrects the five defects it found; the tests marked * were repeated on 1.0.1. All records used were synthetic.
+24 December 2026. The acceptance audit was made on 1.0.0. Version 1.0.1 corrects the five defects it found; version 1.0.2 refines the screens and adds an online demonstration. The tests marked * were repeated on 1.0.2, unless they name another version. All records used were synthetic.
 
 ## Verdict: CONDITIONALLY READY
 
@@ -44,8 +44,9 @@ No mock data, unfinished function or false success message was found in the prog
 
 | Test | Result |
 | --- | --- |
-| Automatic tests * | 140 passed |
-| 6,000 random loans against a separate Python program | No difference |
+| Automatic tests * | 143 passed: the 140 of 1.0.1 and 3 new ones |
+| Workflow, concurrency and security checks through the real server * | 211 passed |
+| 6,000 random loans against a separate Python program * | No difference |
 | One payment sent 40 times at once from two users * | Stored once |
 | 20 look-alike payments at once | 1 stored, 19 held back as possible duplicates |
 | 30 payments at once for more than is owed | Principal never below zero |
@@ -73,12 +74,12 @@ The database file itself is not encrypted. No independent penetration test was m
 | --- | --- |
 | Server killed during payments, all sent again | Nothing confirmed lost, nothing double |
 | Start after a kill, second start, port in use | Starts; the others are refused with a clear message |
-| 50 seconds of load on a busy computer * | 1,560 entries and 1,560 reads, none failed, balance exact, two backups during it valid |
+| 50 seconds of load on a busy computer * | 2,068 entries and 2,068 reads, none failed, balance exact, two backups during it valid |
 | Steady use for 10 minutes (1.0.0) | 20,244 requests, none failed, no error logged. Memory stayed near 117 MB for most of the run and ended at 133 MB. Too short to rule out slow growth over days |
 | Restore over an intact, damaged, unreadable or missing database * | Passed |
 | Upgrade of a 1.0.0 database with 2,000 entries * | No row changed. 1.0.0 then refuses it, and 1.0.1 restores backups made by 1.0.0 |
 | Speed compared with 1.0.0 * | 13.1 against 12.7 ms for one entry; memory about the same |
-| One of two backup disks missing | Reported; the other folder still gets its copy |
+| One of two backup disks missing * | Reported; the other folder still gets its copy |
 
 A real power cut and a Windows restart were not carried out. Killing the process is the nearest test made; it does not prove how the disk behaves when power fails.
 
@@ -88,11 +89,28 @@ A real power cut and a Windows restart were not carried out. Killing the process
 
 ## Interface
 
-- 34 pages in light and dark, phone and desktop: 15,478 texts measured, none below the WCAG AA contrast.
+- All 34 pages on 1.0.2, on phone, tablet and desktop in light, and on phone and desktop in dark: no sideways scrolling, missing name, small touch target, weak contrast or script error. The five defects found on the way are corrected.
+- 170 page views at five widths from 360 to 1440 pixels, and one payment made offline: recorded once. The same amount again was held back with a question.
 - Keyboard order and focus marks are right, dialogs open with focus inside and close with Escape.
 - Empty, loading, error and unknown pages explain themselves. Forms name each problem.
 - Receipts and reports are clear, and totals agree between pages.
-- Not tested: a real phone, Safari, Firefox, a screen reader, a real printer.
+- [Screenshots](screenshots). Not tested: a real phone, Safari, Firefox, a screen reader, a real printer.
+
+## Online demonstration
+
+https://fintech-demo-three.vercel.app holds invented records only. [Design, limits and cost](../demo/README.md).
+
+| Test on the live address | Result |
+| --- | --- |
+| HTTPS, security headers, sign-in, roles, requests from other sites, program files not served | 35 checks passed |
+| Stop of the machine, then a new request | Entry, balance and sign-in kept; first answer after 5.3 s |
+| Server killed inside the machine | Started again by itself; nothing lost |
+| Idle until it switched itself off | @@TIMEOUT@@ |
+| Direct access to the machine without the key | Refused |
+| Internet access from inside the machine | Blocked |
+| Daily erasing | Passed on this computer with a changed clock mark; not yet watched for a full day online |
+
+This is no proof for real use: the demonstration is reset daily, shared by everyone and runs on a free plan without a promise of availability.
 
 ## Accounting, for a chartered accountant
 
@@ -136,10 +154,10 @@ There is no legal, accounting or regulatory certification, and automatic tests c
 
 ## Known limits
 
-- One computer holds the records. Phones need an HTTPS address, which was not tested.
+- One computer holds the records. Phones need an HTTPS address. That was tested only with the online demonstration, not with a real installation.
 - No compound interest, late fees, days of grace or holiday rules.
 - SRS 1.1 was not available; the work follows 1.0.
 
 ## Feature freeze
 
-The freeze holds. Version 1.0.1 contains only the five corrections, authorised after the audit; no calculation rule, dependency or feature was changed. Further work should be limited to what the owner's answers require.
+The freeze holds. Version 1.0.2 contains the refinement and demonstration the owner asked for; no calculation rule was changed and the app has no new dependency. Further work should be limited to what the owner's answers require.

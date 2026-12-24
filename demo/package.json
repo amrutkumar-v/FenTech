@@ -1,0 +1,7 @@
+{
+  "name": "fintech-demo-host",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@vercel/sandbox": "5.4.1" },
+  "engines": { "node": "24.x" }
+}

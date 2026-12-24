@@ -17,48 +17,65 @@ import { LoadingState } from '@/ui/States'
 import { useToast } from '@/ui/Toast'
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/customers', label: 'Customers', icon: Users },
-  { to: '/collections', label: 'Collections', icon: CalendarClock },
-  { to: '/cashbook', label: 'Cashbook', icon: Wallet },
-  { to: '/transactions', label: 'Transactions', icon: BookOpen },
-  { to: '/collateral', label: 'Collateral', icon: Gem },
-  { to: '/reports', label: 'Reports', icon: FileBarChart },
-  { to: '/insights', label: 'Insights', icon: Lightbulb },
-  { to: '/settings', label: 'Settings', icon: Settings },
+  { title: 'Daily work', items: [
+    { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/customers', label: 'Customers', icon: Users },
+    { to: '/collections', label: 'Collections', icon: CalendarClock },
+    { to: '/cashbook', label: 'Cashbook', icon: Wallet },
+  ] },
+  { title: 'Records', items: [
+    { to: '/transactions', label: 'Transactions', icon: BookOpen },
+    { to: '/collateral', label: 'Collateral', icon: Gem },
+    { to: '/reports', label: 'Reports', icon: FileBarChart },
+    { to: '/insights', label: 'Insights', icon: Lightbulb },
+  ] },
+  { title: 'System', items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
 ]
 
-function Logo() {
+/** On a tablet the sidebar is a narrow strip: icons with the names kept for screen readers and as tooltips. */
+const wide = (narrow: boolean) => (narrow ? 'md:max-lg:sr-only' : '')
+
+function Logo({ narrow = false }: { narrow?: boolean }) {
   return (
-    <Link to="/" className="flex items-center gap-2.5 text-sm font-semibold tracking-tight">
-      <span className="flex size-8 items-center justify-center rounded-lg bg-brand text-white" aria-hidden>₹</span> Finance System
+    <Link to="/" className="flex items-center gap-2.5 text-[0.9375rem] font-semibold tracking-tight">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] bg-brand text-base text-white" aria-hidden>₹</span>
+      <span className={wide(narrow)}>Finance System</span>
     </Link>
   )
 }
 
-function Nav({ onNavigate }: { onNavigate?: () => void }) {
+function Nav({ onNavigate, narrow = false }: { onNavigate?: () => void; narrow?: boolean }) {
   return (
-    <nav aria-label="Main" className="flex-1 space-y-0.5 overflow-y-auto p-3">
-      {NAV.map((item) => (
-        <NavLink
-          key={item.to} to={item.to} end={item.to === '/'} onClick={onNavigate}
-          className={({ isActive }) => `flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${isActive ? 'bg-accent-soft text-accent' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
-        >
-          <item.icon className="size-4" aria-hidden /> {item.label}
-        </NavLink>
+    <nav aria-label="Main" className={`flex-1 space-y-5 overflow-y-auto px-3 py-4 ${narrow ? 'md:max-lg:space-y-3' : ''}`}>
+      {NAV.map((group) => (
+        <div key={group.title}>
+          <p className={`mb-1.5 px-3 text-xs font-medium text-text-muted ${wide(narrow)}`}>{group.title}</p>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => (
+              <li key={item.to}>
+                <NavLink
+                  to={item.to} end={item.to === '/'} onClick={onNavigate} title={narrow ? item.label : undefined}
+                  className={({ isActive }) => `flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors ${narrow ? 'md:max-lg:justify-center md:max-lg:px-0' : ''} ${isActive ? 'bg-accent-soft text-accent' : 'text-text-secondary hover:bg-surface-hover hover:text-text-primary'}`}
+                >
+                  <item.icon className="size-[1.125rem] shrink-0" aria-hidden /> <span className={wide(narrow)}>{item.label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </div>
       ))}
     </nav>
   )
 }
 
-function UserBox() {
+function UserBox({ narrow = false }: { narrow?: boolean }) {
   const { user, logout } = useAuth()
   const { status } = useSync()
   const toast = useToast()
   const waiting = status.pending + status.failed + status.conflicts
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-border-base p-3">
-      <div className="min-w-0 px-1">
+    <div className="flex items-center justify-between gap-2 border-t border-border-base p-3 md:max-lg:justify-center">
+      <div className={`min-w-0 px-1 ${wide(narrow)}`}>
         <p className="truncate text-sm font-medium">{user?.name}</p>
         <p className="text-xs text-text-muted">{user?.role === 'admin' ? 'Administrator' : 'Operator'}</p>
       </div>
@@ -75,16 +92,60 @@ function UserBox() {
 function SearchBox() {
   const navigate = useNavigate()
   const [q, setQ] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    const jump = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      input.current?.focus()
+      input.current?.select()
+    }
+    window.addEventListener('keydown', jump)
+    return () => window.removeEventListener('keydown', jump)
+  }, [])
   return (
     <form role="search" className="relative min-w-0 max-w-md flex-1" onSubmit={(e: FormEvent) => {
       e.preventDefault()
       if (q.trim()) navigate(`/insights?q=${encodeURIComponent(q.trim())}`)
     }}>
       <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" aria-hidden />
-      <Input type="search" aria-label="Search records" placeholder="Search, e.g. overdue gold" value={q} onChange={(e) => setQ(e.target.value)} className="py-2 pl-9" />
+      <Input ref={input} type="search" aria-label="Search records" aria-keyshortcuts="Control+K" placeholder="Search records" value={q} onChange={(e) => setQ(e.target.value)} className="border-transparent! bg-surface-hover! py-2 pl-9 focus:border-accent! lg:pr-16" />
+      <kbd aria-hidden className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-border-base bg-surface-raised px-1.5 font-sans text-[11px] text-text-muted lg:block">Ctrl K</kbd>
     </form>
   )
 }
+
+/** The menu on a phone. A real dialog, so the focus stays inside and returns to the button. */
+function Drawer({ onClose }: { onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const dialog = ref.current
+    const opener = document.activeElement
+    dialog?.showModal()
+    return () => {
+      dialog?.close()
+      if (opener instanceof HTMLElement && opener.isConnected && document.activeElement === document.body) opener.focus({ preventScroll: true })
+    }
+  }, [])
+  return (
+    <dialog
+      ref={ref} aria-label="Menu" onCancel={(e) => { e.preventDefault(); onClose() }} onClick={(e) => { if (e.target === e.currentTarget) onClose() }}
+      className="dark no-print m-0 h-dvh max-h-none w-72 max-w-[85%] animate-drawer-in flex-col bg-surface-raised p-0 text-text-primary shadow-pop open:flex md:hidden"
+    >
+      <div className="flex h-14 shrink-0 items-center justify-between pl-4 pr-2"><Logo /><IconButton label="Close menu" onClick={onClose}><X className="size-5" aria-hidden /></IconButton></div>
+      <Nav onNavigate={onClose} />
+      <UserBox />
+    </dialog>
+  )
+}
+
+const TABS = [
+  { to: '/', label: 'Home', icon: LayoutDashboard },
+  { to: '/customers', label: 'Customers', icon: Users },
+  { to: '/payments/receipt', label: 'Payment', icon: Plus, main: true },
+  { to: '/collections', label: 'Collections', icon: CalendarClock },
+]
+const tab = 'flex min-h-15 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors focus-visible:-outline-offset-2'
 
 export function AppLayout() {
   const { status } = useSync()
@@ -95,38 +156,29 @@ export function AppLayout() {
   const meta = useQuery({ queryKey: ['meta'], queryFn: () => getApi().getMeta(), staleTime: 60_000, refetchOnWindowFocus: true })
   const waiting = status.pending + status.failed + status.conflicts
 
-  useEffect(() => { window.scrollTo(0, 0) }, [location.pathname])
+  // A new page starts at its top, for the eyes and for the keyboard.
+  const shown = useRef(location.pathname)
   useEffect(() => {
-    if (!drawer) return
-    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
-    window.addEventListener('keydown', close)
-    return () => window.removeEventListener('keydown', close)
-  }, [drawer])
+    if (shown.current === location.pathname) return
+    shown.current = location.pathname
+    window.scrollTo(0, 0)
+    main.current?.focus({ preventScroll: true })
+  }, [location.pathname])
 
   return (
     <div className="min-h-full">
       <a href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus() }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-brand focus:px-4 focus:py-2 focus:text-white">Skip to content</a>
 
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-border-base bg-surface-raised lg:flex">
-        <div className="flex h-14 items-center px-5"><Logo /></div>
-        <Nav />
-        <UserBox />
+      <aside className="dark no-print fixed inset-y-0 left-0 z-30 hidden w-[4.5rem] flex-col border-r border-border-base bg-surface-raised text-text-primary md:flex lg:w-60">
+        <div className="flex h-16 shrink-0 items-center px-5 md:max-lg:justify-center md:max-lg:px-0"><Logo narrow /></div>
+        <Nav narrow />
+        <UserBox narrow />
       </aside>
 
-      {drawer && (
-        <div className="no-print fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="absolute inset-0 bg-black/60" onClick={() => setDrawer(false)} aria-hidden />
-          <div className="absolute inset-y-0 left-0 flex w-72 max-w-[85%] flex-col bg-surface-raised shadow-pop">
-            <div className="flex h-14 items-center justify-between pl-5 pr-2"><Logo /><IconButton autoFocus label="Close menu" onClick={() => setDrawer(false)}><X className="size-5" aria-hidden /></IconButton></div>
-            <Nav onNavigate={() => setDrawer(false)} />
-            <UserBox />
-          </div>
-        </div>
-      )}
+      {drawer && <Drawer onClose={() => setDrawer(false)} />}
 
-      <div className="lg:pl-60 print:pl-0">
-        <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b border-border-base bg-surface px-3 sm:gap-2 sm:px-6">
-          <IconButton label="Open menu" className="lg:hidden" onClick={() => setDrawer(true)}><Menu className="size-5" aria-hidden /></IconButton>
+      <div className="md:pl-[4.5rem] lg:pl-60 print:pl-0">
+        <header className="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border-base bg-surface-raised px-4 sm:px-6 md:h-16">
           <SearchBox />
           <div className="ml-auto flex items-center gap-1.5">
             {waiting > 0 && (
@@ -137,7 +189,7 @@ export function AppLayout() {
             <IconButton label="Switch between light and dark" onClick={() => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}>
               <Sun className="hidden size-4 dark:block" aria-hidden /><Moon className="size-4 dark:hidden" aria-hidden />
             </IconButton>
-            <ButtonLink to="/payments/receipt" size="sm" icon={<Plus className="size-4" aria-hidden />}>Payment</ButtonLink>
+            <ButtonLink to="/payments/receipt" className="max-md:hidden" icon={<Plus className="size-4" aria-hidden />}>Payment</ButtonLink>
           </div>
         </header>
 
@@ -150,17 +202,18 @@ export function AppLayout() {
           </p>
         )}
 
-        <main ref={main} id="main" tabIndex={-1} className="print-flat mx-auto w-full max-w-6xl animate-fade-in px-4 pb-24 pt-5 outline-none sm:px-6 sm:pt-6 lg:pb-12" key={location.pathname}>
+        <main ref={main} id="main" tabIndex={-1} className="print-flat mx-auto w-full max-w-6xl animate-fade-in px-4 pb-28 pt-5 outline-none sm:px-6 md:pb-12 md:pt-7" key={location.pathname}>
           <Outlet />
         </main>
       </div>
 
-      <nav aria-label="Shortcuts" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-border-base bg-surface-raised pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {NAV.slice(0, 5).map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${isActive ? 'text-accent' : 'text-text-muted'}`}>
-            <item.icon className="size-5" aria-hidden /> {item.label}
+      <nav aria-label="Shortcuts" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-border-base bg-surface-raised pb-[env(safe-area-inset-bottom)] md:hidden">
+        {TABS.map((item) => (
+          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `${tab} ${isActive || item.main ? 'text-accent' : 'text-text-muted'}`}>
+            {item.main ? <span className="flex h-7 w-11 items-center justify-center rounded-full bg-brand text-white"><item.icon className="size-5" aria-hidden /></span> : <span className="flex h-7 items-center"><item.icon className="size-5" aria-hidden /></span>} {item.label}
           </NavLink>
         ))}
+        <button type="button" onClick={() => setDrawer(true)} aria-haspopup="dialog" className={`${tab} text-text-muted`}><span className="flex h-7 items-center"><Menu className="size-5" aria-hidden /></span> More</button>
       </nav>
       <SessionExpiredDialog />
     </div>

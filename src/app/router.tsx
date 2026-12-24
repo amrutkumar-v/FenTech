@@ -2,13 +2,13 @@ import { lazy, Suspense, type ComponentType } from 'react'
 import { createBrowserRouter, isRouteErrorResponse, useRouteError, type RouteObject } from 'react-router-dom'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { Button, ButtonLink } from '@/ui/Button'
-import { EmptyState, ErrorState, LoadingState } from '@/ui/States'
+import { EmptyState, ErrorState, PageSkeleton } from '@/ui/States'
 import { RequireAuth } from './AppLayout'
 
 /** Pages load on demand; `props` select a variant of a shared page. */
 function page(path: string, load: () => Promise<{ default: ComponentType<never> }>, props?: { kind: 'receipt' | 'disbursement' | 'adjustment' } | { overdue: true }): RouteObject {
   const Page = lazy(load as () => Promise<{ default: ComponentType<object> }>)
-  return { path, element: <Suspense fallback={<LoadingState />}><Page {...props} /></Suspense> }
+  return { path, element: <Suspense fallback={<PageSkeleton />}><Page {...props} /></Suspense> }
 }
 const activity = () => import('@/features/reports/ActivityReports')
 const accounts = () => import('@/features/reports/AccountReports')

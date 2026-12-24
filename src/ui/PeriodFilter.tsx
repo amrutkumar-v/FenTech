@@ -27,7 +27,7 @@ export function PeriodFilter({ value, children }: { value: ReturnType<typeof use
   const { period, setPeriod, custom, setCustom } = value
   return (
     <div className="no-print mb-4 flex flex-wrap items-end gap-3">
-      <Segmented label="Period" value={period} options={PERIODS} onChange={(p) => {
+      <Segmented className="max-sm:flex-wrap" label="Period" value={period} options={PERIODS} onChange={(p) => {
         if (p === 'custom') setCustom(resolvePeriod(period, custom))
         setPeriod(p)
       }} />

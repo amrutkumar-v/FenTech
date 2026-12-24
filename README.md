@@ -6,7 +6,11 @@ One Node.js process serves the app and keeps every record in one SQLite file on 
 
 ## Try the demo
 
-Needs [Node.js](https://nodejs.org) 24 or newer.
+**Online:** https://fintech-demo-three.vercel.app. All records are invented, everyone sees the same ones, and they are erased every day. Never enter real names, phone numbers or photos. The first page after a pause takes a few seconds. [How it is hosted](demo/README.md).
+
+![Dashboard](docs/screenshots/desktop-dashboard.png)
+
+**On your own computer:** needs [Node.js](https://nodejs.org) 24 or newer.
 
 ```bash
 npm install --legacy-peer-deps
@@ -51,6 +55,7 @@ On Windows, open `Install.cmd` once and then `Start.cmd`. The [owner's guide](do
 | `npm run backup` / `verify-backup -- <file>` / `restore -- <file>` | Backup and recovery |
 | `npm run check` | Recalculate balances and look for damaged records |
 | `npm run dev` | Development server; run `npm run demo` beside it |
+| `npm run build:demo` | Put the online demonstration together in `demo/out` |
 | `npm test`, `npm run lint`, `npm run build` | Checks before a change goes live |
 
 ## Code
@@ -61,6 +66,7 @@ On Windows, open `Install.cmd` once and then `Start.cmd`. The [owner's guide](do
 | `server` | HTTP, sign-in, ledger commands, reports, backup, command line |
 | `src/features` | Screens |
 | `src/offline` | Entries waiting on the device |
+| `demo` | Hosting of the online demonstration. The real system does not use it |
 | `src/api`, `src/domain` | Shared types and server calls |
 
 More: [Acceptance report](docs/READINESS-REPORT.md) · [API](docs/API.md) · [SRS traceability](docs/SRS-TRACEABILITY.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md)

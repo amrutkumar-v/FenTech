@@ -13,7 +13,7 @@ import { Loaded } from '@/ui/States'
 import { useToast } from '@/ui/Toast'
 import { addDays } from '@/finance/calendar'
 
-function PostDialog({ account, calc, onClose }: { account: AccountSummary; calc: InterestCalculation; onClose: () => void }) {
+export function PostDialog({ account, calc, onClose }: { account: AccountSummary; calc: InterestCalculation; onClose: () => void }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [id] = useState(() => newId('int'))

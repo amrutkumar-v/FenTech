@@ -79,7 +79,7 @@ export function TermsFields({ value: f, onChange, errors }: { value: TermsForm; 
   const fixed = f.interestMethod === 'fixed_total'
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Interest" htmlFor="interestMethod" hint={f.interestMethod === 'compound' ? 'Recorded only. Compound interest is not calculated until the owner approves a worked example.' : undefined}>
           <Select id="interestMethod" value={f.interestMethod} onChange={(e) => set('interestMethod')(e.target.value)}>{options(METHOD_TEXT)}</Select>
         </Field>
@@ -88,7 +88,7 @@ export function TermsFields({ value: f, onChange, errors }: { value: TermsForm; 
         </Field>
       </div>
       {f.interestMethod !== 'unspecified' && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label={fixed ? 'Total interest (₹)' : 'Rate (%)'} htmlFor="rateValue" error={errors.rateValue} hint="Exactly as agreed">
             <Input id="rateValue" inputMode="decimal" autoComplete="off" className="num" value={f.rateValue} onChange={(e) => set('rateValue')(e.target.value)} />
           </Field>
@@ -100,13 +100,13 @@ export function TermsFields({ value: f, onChange, errors }: { value: TermsForm; 
         </div>
       )}
       {calculable(f.interestMethod) && (
-        <fieldset className="space-y-4 rounded-lg border border-border-base p-4">
+        <fieldset className="min-w-0 space-y-4 rounded-lg border border-border-base p-4">
           <legend className="px-1 text-sm font-medium">Who works out the interest?</legend>
           <Segmented label="Who works out the interest?" value={f.calculate} onChange={set('calculate')} options={[{ id: 'manual', label: 'I enter it myself' }, { id: 'system', label: 'The system calculates it' }]} />
           {f.calculate === 'system' && (
             <>
               <p className="text-sm text-text-secondary">Choose what was agreed. Nothing is preset, because each choice changes what the customer owes. You still post every charge yourself.</p>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {!fixed && (
                   <>
                     <Field label="Interest is on" htmlFor="basis" required error={errors.basis}><Select id="basis" value={f.basis} onChange={(e) => set('basis')(e.target.value)}><option value="">Choose…</option>{options(BASIS_TEXT)}</Select></Field>

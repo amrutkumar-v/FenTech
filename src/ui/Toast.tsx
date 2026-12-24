@@ -38,13 +38,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((t) => {
           const [Icon, color] = look[t.tone]
           return (
-            <div key={t.id} className="pointer-events-auto flex w-full max-w-sm animate-scale-in items-start gap-3 rounded-lg border border-border-base bg-surface-elevated p-3 shadow-pop">
+            <div key={t.id} className="pointer-events-auto flex w-full max-w-sm animate-scale-in items-start gap-3 rounded-xl border border-border-base bg-surface-elevated p-3 shadow-pop">
               <Icon className={`mt-0.5 size-4 shrink-0 ${color}`} aria-hidden />
               <div className="min-w-0 flex-1 text-sm">
                 <p className="font-semibold text-text-primary">{t.title}</p>
                 {t.description && <p className="mt-0.5 text-text-secondary">{t.description}</p>}
               </div>
-              <IconButton label="Dismiss" className="-m-1.5 size-8" onClick={() => remove(t.id)}><X className="size-3.5" aria-hidden /></IconButton>
+              <IconButton label="Dismiss" className="-m-1.5 size-9" onClick={() => remove(t.id)}><X className="size-3.5" aria-hidden /></IconButton>
             </div>
           )
         })}

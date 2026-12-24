@@ -82,7 +82,7 @@ export default function CollateralRegisterPage() {
       <Loaded query={query}>
         {(data) => data.items.length === 0 ? <Card><EmptyState title="No items" description="Collateral is recorded when its account is opened." /></Card> : (
           <>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {data.items.map((e) => (
                 <Card key={e.collateral.id} className="avoid-break"><CardBody className="space-y-3">
                   <div className="flex items-start justify-between gap-2">

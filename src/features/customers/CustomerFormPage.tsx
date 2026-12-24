@@ -1,4 +1,4 @@
-import { useDeferredValue, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { getApi } from '@/api/provider'
@@ -6,6 +6,7 @@ import { ApiError, errorMessage } from '@/api/errors'
 import type { CustomerDetail } from '@/domain/types'
 import { useOfflineAction } from '@/offline/useOfflineAction'
 import { newId } from '@/lib/ids'
+import { useDebounced } from '@/lib/useDebounced'
 import { plural } from '@/lib/format'
 import { Button, ButtonLink } from '@/ui/Button'
 import { Card, CardBody, Notice, PageHeader } from '@/ui/Card'
@@ -30,8 +31,8 @@ function CustomerForm({ customer }: { customer?: CustomerDetail }) {
   const update = useOfflineAction('update_customer')
   const set = (key: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [key]: e.target.value })
 
-  const name = useDeferredValue(form.name.trim())
-  const phone = useDeferredValue(form.phone.trim())
+  const name = useDebounced(form.name.trim())
+  const phone = useDebounced(form.phone.trim())
   const twins = useQuery({
     queryKey: ['customers', 'duplicates', name, phone],
     queryFn: () => getApi().findDuplicateCustomers(name, phone),
@@ -65,7 +66,7 @@ function CustomerForm({ customer }: { customer?: CustomerDetail }) {
   return (
     <Card><CardBody>
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Name" htmlFor="name" required error={errors.name}><Input id="name" autoComplete="off" maxLength={120} value={form.name} onChange={set('name')} /></Field>
           <Field label="Phone" htmlFor="phone" required error={errors.phone}><Input id="phone" type="tel" autoComplete="off" maxLength={30} value={form.phone} onChange={set('phone')} /></Field>
         </div>

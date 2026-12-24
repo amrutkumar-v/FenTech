@@ -27,7 +27,7 @@ export function kit(today: string, o: { path?: string; config?: Partial<Config> 
   const id = (prefix = 'tst') => `${prefix}_${String((n += 1)).padStart(8, '0')}`
   const config: Config = {
     host: '127.0.0.1', port: 0, dbPath: o.path ?? ':memory:', distDir: '/nonexistent', publicOrigin: null, timeZone: 'Asia/Kolkata',
-    idleHours: 12, maxDays: 7, backupDirs: [], backupPassphrase: null, backupEveryHours: 0, demo: false, ...o.config,
+    idleHours: 12, maxDays: 7, backupDirs: [], backupPassphrase: null, backupEveryHours: 0, demo: false, demoNotice: null, demoShared: false, ...o.config,
   }
   const app = createApp(new Db(config.dbPath), new Clock('Asia/Kolkata', () => now), config)
   const existing = app.auth.users()

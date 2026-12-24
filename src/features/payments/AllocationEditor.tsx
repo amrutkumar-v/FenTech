@@ -15,7 +15,7 @@ export function AllocationEditor({ amount, value, onChange, outstanding, parts, 
   const left = amount === null ? null : subMoney(amount, total)
   const done = left !== null && d(left).isZero() && d(total).gt(0)
   return (
-    <fieldset className="rounded-lg border border-border-base p-4">
+    <fieldset className="min-w-0 rounded-xl border border-border-base bg-surface-sunken p-4">
       <legend className="px-1 text-sm font-medium">{title}<span className="ml-0.5 text-error" aria-hidden>*</span></legend>
       <div className={`grid gap-3 ${parts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {parts.map((c) => (
@@ -24,7 +24,7 @@ export function AllocationEditor({ amount, value, onChange, outstanding, parts, 
             <MoneyInput id={`part-${c}`} value={value[c]} onChange={(v) => onChange({ ...value, [c]: v })} placeholder="0.00" />
             {outstanding && <p className="mt-1 text-xs text-text-muted">Owed: <span className="num">{formatINR(outstanding[c])}</span></p>}
             {left !== null && d(left).gt(0) && (
-              <button type="button" className="mt-1 min-h-6 text-xs font-medium text-accent underline" onClick={() => onChange({ ...value, [c]: addMoney(toAllocationLines({ ...value }).find((l) => l.component === c)?.amount ?? '0', left) })}>
+              <button type="button" className="mt-1 min-h-8 text-left text-[0.8125rem] font-medium text-accent underline" onClick={() => onChange({ ...value, [c]: addMoney(toAllocationLines({ ...value }).find((l) => l.component === c)?.amount ?? '0', left) })}>
                 Put {formatINR(left)} here
               </button>
             )}

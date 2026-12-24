@@ -36,6 +36,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The other alphabets are fetched only if a name uses them.
+        globIgnores: ['**/inter-{cyrillic,cyrillic-ext,greek,greek-ext,vietnamese}-*.woff2'],
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//],
         // Never cache API traffic; API responses are handled by the app layer.
@@ -47,6 +49,11 @@ export default defineConfig({
       },
     }),
   ],
+  // Libraries change less often than the app, so an update downloads only the app part again.
+  build: { rolldownOptions: { output: { codeSplitting: { groups: [
+    { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/ },
+    { name: 'data', test: /node_modules[\\/](dexie|@tanstack)[\\/]/ },
+  ] } } } },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

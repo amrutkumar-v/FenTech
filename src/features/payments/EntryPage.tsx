@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { Receipt } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { CalendarClock, Receipt } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import { ApiError, errorMessage } from '@/api/errors'
 import type { AccountSummary, PaymentMethod, Transaction } from '@/domain/types'
+import { PostDialog } from '@/features/accounts/InterestPanel'
 import { CustomerPicker } from '@/features/customers/CustomerPicker'
 import { useOfflineAction } from '@/offline/useOfflineAction'
 import { todayISO } from '@/lib/dates'
@@ -96,6 +97,7 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
           <div className="flex flex-wrap gap-2">
             {!waiting && <ButtonLink to={`/receipts/${saved.id}`} icon={<Receipt className="size-4" aria-hidden />}>Open receipt</ButtonLink>}
             <ButtonLink to={`/accounts/${account.id}`} variant="secondary">Account</ButtonLink>
+            {kind === 'receipt' && <ButtonLink to="/collections" variant="secondary" icon={<CalendarClock className="size-4" aria-hidden />}>Collections</ButtonLink>}
             <Button variant="ghost" onClick={onAnother}>Record another</Button>
           </div>
         </CardBody>
@@ -108,10 +110,10 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
       <Card>
         <CardBody>
           <form onSubmit={onSubmit} noValidate className="space-y-5">
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label={t.amount} htmlFor="amount" required error={errors.amount}
                 hint={kind === 'disbursement' ? 'All of it becomes principal.' : kind === 'adjustment' ? 'No money moves. The balance goes up.' : 'Part payments are fine.'}>
-                <MoneyInput id="amount" value={amount} onChange={setAmount} placeholder="0.00" />
+                <MoneyInput id="amount" value={amount} onChange={setAmount} placeholder="0.00" className="text-xl! font-semibold" />
               </Field>
               <Field label="Date" htmlFor="date" required error={errors.date}><Input id="date" type="date" max={todayISO()} min={account.startDate} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
             </div>
@@ -137,8 +139,8 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
             </Field>
             {failure && <Notice tone="danger" title="Not saved">{failure}</Notice>}
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" loading={action.busy}>{t.save}</Button>
-              <ButtonLink to={`/accounts/${account.id}`} variant="secondary">Cancel</ButtonLink>
+              <Button type="submit" size="lg" className="max-sm:flex-1" loading={action.busy}>{t.save}{value !== null && d(value).gt(0) && <span className="num">{formatINR(value)}</span>}</Button>
+              <ButtonLink to={`/accounts/${account.id}`} size="lg" variant="secondary">Cancel</ButtonLink>
             </div>
           </form>
         </CardBody>
@@ -147,6 +149,19 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
         <p>{duplicate}</p>
       </ConfirmDialog>
     </>
+  )
+}
+
+/** Interest must be posted before a payment can cover it. Doing it here keeps the operator on the page. */
+function UnpostedInterest({ account }: { account: AccountSummary }) {
+  const calc = useMutation({ mutationFn: () => getApi().getInterest(account.id, todayISO()) })
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-warning-soft px-3 py-2.5">
+      <p className="min-w-0 flex-1 basis-56 text-[0.8125rem] text-warning"><strong className="num">{formatINR(account.unpostedInterest)}</strong> of interest is calculated but not posted. Post it first if this payment covers it.</p>
+      <Button size="sm" variant="secondary" loading={calc.isPending} onClick={() => calc.mutate()}>Post interest…</Button>
+      {calc.error && <p role="alert" className="w-full text-xs text-error">{errorMessage(calc.error)}</p>}
+      {calc.data && <PostDialog account={account} calc={calc.data} onClose={() => calc.reset()} />}
+    </div>
   )
 }
 
@@ -175,9 +190,7 @@ export default function EntryPage({ kind }: { kind: Kind }) {
                 <button type="button" className="ml-auto min-h-8 text-sm font-medium text-accent underline" onClick={() => setParams({})}>Change</button>
               </div>
               <OutstandingView outstanding={account.data.outstanding} />
-              {account.data.unpostedInterest && account.data.unpostedInterest !== '0.00' && kind === 'receipt' && (
-                <p className="mt-2 text-xs text-warning">{formatINR(account.data.unpostedInterest)} of interest is calculated but not posted. <Link className="underline" to={`/accounts/${accountId}`}>Post it first</Link> if this payment covers it.</p>
-              )}
+              {account.data.unpostedInterest && account.data.unpostedInterest !== '0.00' && kind === 'receipt' && <UnpostedInterest account={account.data} />}
             </CardBody></Card>
             <EntryForm key={round} kind={kind} account={account.data} onAnother={() => { setRound(round + 1); setParams({}) }} />
           </div>
