@@ -101,7 +101,8 @@ export default function SettingsPage() {
   const { can, user } = useAuth()
   const { status } = useSync()
   const business = useBusiness()
-  const shared = useQuery({ queryKey: ['meta'], queryFn: () => getApi().getMeta(), staleTime: 60_000 }).data?.shared
+  const meta = useQuery({ queryKey: ['meta'], queryFn: () => getApi().getMeta(), staleTime: 60_000 })
+  const shared = meta.data?.shared
   const [theme, setTheme] = useState(getThemePref())
   return (
     <div>
@@ -109,13 +110,13 @@ export default function SettingsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <Card><CardHeader title="Appearance" subtitle="For this device" /><CardBody className="pt-0 sm:pt-0"><Segmented label="Appearance" value={theme} onChange={(t) => { applyTheme(t); setTheme(t) }} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'system', label: 'Same as device' }]} /></CardBody></Card>
-          {can('settings:users') && !shared && <Card><CardHeader title="Printed on receipts and reports" /><CardBody className="pt-0 sm:pt-0"><Loaded query={business}>{(b) => <BusinessForm initial={b} />}</Loaded></CardBody></Card>}
+          {can('settings:users') && !meta.isPending && !shared && <Card><CardHeader title="Printed on receipts and reports" /><CardBody className="pt-0 sm:pt-0"><Loaded query={business}>{(b) => <BusinessForm initial={b} />}</Loaded></CardBody></Card>}
           <Card className="overflow-hidden"><ul className="divide-y divide-border-base text-sm">
             <li><Link to="/settings/sync" className="block px-4 py-3 hover:bg-surface-hover sm:px-5"><span className="block font-medium">Entries on this device</span><span className="text-xs text-text-muted">{status.pending + status.failed + status.conflicts === 0 ? 'Everything is on the server' : `${status.pending} waiting, ${status.failed + status.conflicts} need attention`}</span></Link></li>
             {can('backup:view') && <li><Link to="/settings/data" className="block px-4 py-3 hover:bg-surface-hover sm:px-5"><span className="block font-medium">Backup and data check</span><span className="text-xs text-text-muted">Backups, restore test, integrity check, old data</span></Link></li>}
           </ul></Card>
         </div>
-        <div className="space-y-6">{shared ? <Notice title="Public demonstration">Visitors share the sign-ins, so passwords, devices and the business name cannot be changed here.</Notice> : <><DevicesCard /><PasswordCard /></>}</div>
+        <div className="space-y-6">{meta.isPending ? null : shared ? <Notice title="Public demonstration">Visitors share the sign-ins, so passwords, devices and the business name cannot be changed here.</Notice> : <><DevicesCard /><PasswordCard /></>}</div>
       </div>
     </div>
   )

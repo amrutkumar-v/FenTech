@@ -105,7 +105,8 @@ https://fintech-demo-three.vercel.app holds invented records only. [Design, limi
 | HTTPS, security headers, sign-in, roles, requests from other sites, program files not served | 35 checks passed |
 | Stop of the machine, then a new request | Entry, balance and sign-in kept; first answer after 5.3 s |
 | Server killed inside the machine | Started again by itself; nothing lost |
-| Idle until it switched itself off | @@TIMEOUT@@ |
+| Idle until it switched itself off | Entry, balance and sign-in kept; first answer after 8.0 s |
+| All pages on phone and desktop | No problem after one leftover request was removed |
 | Direct access to the machine without the key | Refused |
 | Internet access from inside the machine | Blocked |
 | Daily erasing | Passed on this computer with a changed clock mark; not yet watched for a full day online |
