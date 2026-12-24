@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import type { BackupStatus, User } from '@/domain/types'
 import type { Books } from './books.ts'
 import { audit } from './core.ts'
-import { SCHEMA_VERSION } from './db.ts'
+import { isDamage, SCHEMA_VERSION } from './db.ts'
 import { invalid } from './errors.ts'
 
 /**
@@ -185,17 +185,36 @@ export class Backups {
   }
 }
 
+/** Files SQLite keeps next to a database. Left behind, they would be applied to the restored one and damage it. */
+const COMPANIONS = ['-wal', '-shm', '-journal']
+
+/** Read-only, so a damaged file stays exactly as it was found. A locked database is an error, not damage. */
+function isIntact(path: string): boolean {
+  let db: DatabaseSync | null = null
+  try {
+    db = new DatabaseSync(path, { readOnly: true })
+    return (db.prepare('PRAGMA quick_check(1)').get() as { quick_check: string }).quick_check === 'ok'
+  } catch (err) {
+    if (isDamage(err)) return false
+    throw err
+  } finally {
+    db?.close()
+  }
+}
+
 /**
  * Replace a database with a backup. Offline only. The current database is kept
- * next to it as a rollback copy; its path is returned.
+ * next to it as a rollback copy; its path is returned. A damaged one is kept
+ * unchanged, together with its companion files.
  */
-export function restore(file: string, passphrase: string, target: string): { contents: Contents; previous: string | null } {
+export function restore(file: string, passphrase: string, target: string): { contents: Contents; previous: string | null; damaged: boolean } {
   return withDecrypted(file, passphrase, (path) => {
     const contents = inspect(path)
     if (contents.schema > SCHEMA_VERSION) throw new Error('This backup needs a newer version of the application.')
     mkdirSync(dirname(target), { recursive: true })
-    let previous: string | null = null
-    if (existsSync(target)) {
+    const exists = existsSync(target)
+    const damaged = exists && !isIntact(target)
+    if (exists && !damaged) {
       // Merge the write-ahead log first, so the rollback copy is one complete file.
       const live = new DatabaseSync(target)
       try {
@@ -203,16 +222,22 @@ export function restore(file: string, passphrase: string, target: string): { con
       } finally {
         live.close()
       }
-      previous = `${target}.replaced-${Date.now()}`
-      renameSync(target, previous)
     }
+    const kept = `${target}.replaced-${Date.now()}`
+    const moved: string[] = []
     try {
+      for (const suffix of ['', ...COMPANIONS]) {
+        if (!existsSync(target + suffix)) continue
+        renameSync(target + suffix, kept + suffix)
+        moved.push(suffix)
+      }
       writeDurably(target, readFileSync(path))
     } catch (err) {
-      if (previous && !existsSync(target)) renameSync(previous, target)
+      // Put everything back as it was.
+      for (const suffix of moved) renameSync(kept + suffix, target + suffix)
       throw err
     }
-    return { contents, previous }
+    return { contents, previous: exists ? kept : null, damaged }
   })
 }
 

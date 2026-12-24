@@ -1,6 +1,6 @@
 # Implementation report
 
-State on 23 December 2026, release 1.0.0.
+State on 23 December 2026, release 1.0.1.
 
 ## What changed
 
@@ -24,4 +24,13 @@ The first version was a set of screens over a pretend backend that kept its reco
 - **Build tool warnings**: patched versions of `glob` and `minimatch` are set in `package.json` under `overrides`. The built app is byte for byte the same as before.
 - Messages about terms and interest show dates in the usual form.
 
-Test results and known limits: [READINESS-REPORT.md](READINESS-REPORT.md).
+## Release 1.0.1
+
+Corrections only. Calculation rules and screens are the same.
+
+- **Restore** works over a damaged database and moves its `-wal`, `-shm` and `-journal` files aside with it.
+- **Data check** compares every append-only table with a running fingerprint (`seals`, database version 3), and account and collateral status with the records. The upgrade adds one table, changes no existing row, and first saves a copy as `finance.sqlite.before-v3-…`. Version 1.0.0 refuses the upgraded database.
+- **Start** checks the whole file and stops with a clear message when it is damaged.
+- Keyboard focus returns to the button that opened a dialog. Empty-state messages are no longer headings.
+
+Test results, open defects and known limits: [READINESS-REPORT.md](READINESS-REPORT.md).

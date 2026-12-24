@@ -43,6 +43,23 @@ In the program folder, type `cmd` in the address bar, press Enter, then type `np
 | Weekly | Administrator: *Backup and data check*. The last backup is recent and the data check passes |
 | Monthly | Test the newest backup and keep a copy outside the building |
 
+## Who may do what
+
+| | Operator | Administrator |
+| --- | --- | --- |
+| Customers, accounts, payments, interest, schedules, collateral, cashbook, expenses, receipts, reports | Yes | Yes |
+| Cancel entries, change terms, close accounts | Yes | Yes |
+| Business name, backups, data check, audit trail, import | No | Yes |
+
+There is one user for each role. Never share a password, and sign out on a device that others use.
+
+## Keep it safe
+
+- Lock Windows when you leave. Whoever controls the computer can reach the database file.
+- Do not open, move or edit anything in the `data` folder, except when the recovery steps say so.
+- Never send the database, a backup together with its passphrase, or a password by e-mail or chat.
+- Do not clear the browser's data while entries are waiting.
+
 ## If something goes wrong
 
 | Problem | What to do |
@@ -50,6 +67,7 @@ In the program folder, type `cmd` in the address bar, press Enter, then type `np
 | The page does not open | Is the black window open? If not, open Start.cmd |
 | Power cut | Start again. Every confirmed entry is still there |
 | Wrong entry | Open it, choose *Reverse*, give a reason, and record it correctly |
+| *The database file is damaged* in the black window | Do not enter anything. Have the backup restored: [Operations guide](OPERATIONS.md#when-something-goes-wrong) |
 | Forgotten password | In the program folder: `npm run password` |
 | *Not uploaded* at the top | Those entries are only on this device. Keep the browser data and start the system |
 | Computer lost or broken | Install on a new computer and restore the backup: [Operations guide](OPERATIONS.md#when-something-goes-wrong) |

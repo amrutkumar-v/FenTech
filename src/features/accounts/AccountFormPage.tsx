@@ -111,7 +111,7 @@ function AccountForm({ customer }: { customer: CustomerDetail }) {
 export default function AccountFormPage() {
   const customerId = useSearchParams()[0].get('customerId')
   const query = useQuery({ queryKey: ['customer', customerId], queryFn: () => getApi().getCustomer(customerId!), enabled: !!customerId })
-  if (!customerId) return <EmptyState title="Choose a customer first" description="Accounts are opened from the customer's page." action={<ButtonLink to="/customers">Customers</ButtonLink>} />
+  if (!customerId) return <EmptyState heading="h1" title="Choose a customer first" description="Accounts are opened from the customer's page." action={<ButtonLink to="/customers">Customers</ButtonLink>} />
   return (
     <div className="mx-auto max-w-2xl">
       <PageHeader title="Open an account" subtitle={query.data?.name} back={{ to: `/customers/${customerId}`, label: 'Customer' }} />

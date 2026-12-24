@@ -63,4 +63,4 @@ On Windows, open `Install.cmd` once and then `Start.cmd`. The [owner's guide](do
 | `src/offline` | Entries waiting on the device |
 | `src/api`, `src/domain` | Shared types and server calls |
 
-More: [Readiness report](docs/READINESS-REPORT.md) · [API](docs/API.md) · [SRS traceability](docs/SRS-TRACEABILITY.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md)
+More: [Acceptance report](docs/READINESS-REPORT.md) · [API](docs/API.md) · [SRS traceability](docs/SRS-TRACEABILITY.md) · [Implementation report](docs/IMPLEMENTATION-REPORT.md)

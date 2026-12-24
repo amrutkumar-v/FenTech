@@ -10,6 +10,7 @@ import { addComponents, fromPaise, sumOutstanding, toOutstanding, toPaise, ZERO,
 import { effectOf, toTransaction, TYPE_LABEL, type Books, type CustomerRow, type EntryRow, type ExpenseRow } from './books.ts'
 import { cashbookDay, cashRows, openingCash, sumDelta } from './cashbook.ts'
 import { findBrokenAudit } from './core.ts'
+import { isDamage } from './db.ts'
 import { invalid } from './errors.ts'
 
 const FINANCE_TYPES = Object.keys(TYPE_LABEL) as FinanceType[]
@@ -393,8 +394,15 @@ export class Reports {
     const check = (name: string, bad: number | string, good: string, problem: string) =>
       checks.push({ name, ok: !bad, detail: bad ? `${problem} (${bad})` : good })
     const n = (sql: string) => db.get<{ n: number }>(`SELECT count(*) n FROM (${sql})`)!.n
-    const structure = db.all<{ integrity_check: string }>('PRAGMA integrity_check').map((r) => r.integrity_check).filter((m) => m !== 'ok')
+    let structure: string[]
+    try {
+      structure = db.all<{ integrity_check: string }>('PRAGMA integrity_check').map((r) => r.integrity_check).filter((m) => m !== 'ok')
+    } catch (err) {
+      if (!isDamage(err)) throw err
+      structure = [(err as Error).message]
+    }
     check('Database file', structure.slice(0, 3).join('; '), 'The file structure is intact.', 'The file is damaged')
+    if (structure.length) return { checkedAt: this.now(), ok: false, checks } // nothing read from it can be trusted
     check('Links between records', db.all('PRAGMA foreign_key_check').length, 'Every record points to an existing record.', 'Broken links')
     check('Entry totals', n('SELECT 1 FROM transactions WHERE amount <> principal + interest + other'), 'Every entry equals the sum of its parts.', 'Entries that do not add up')
     check('Corrections', n(`SELECT 1 FROM transactions r JOIN transactions o ON o.id = r.reversal_of WHERE r.sign <> -o.sign OR r.account_id <> o.account_id
@@ -430,6 +438,12 @@ export class Reports {
     const direct = db.get<{ v: number | null }>(`SELECT sum(-t.sign*t.amount) v FROM transactions t LEFT JOIN transactions o ON o.id = t.reversal_of
       WHERE COALESCE(o.type, t.type) = 'receipt' AND t.date BETWEEN '2000-01-01' AND '2049-12-31'`)!.v ?? 0
     check('Collections report', toPaise(all.collected) === direct ? 0 : `${all.collected} against ${fromPaise(direct)}`, 'The report total equals the ledger.', 'The report differs from the ledger')
+    check('Account status', n(`SELECT 1 FROM accounts a WHERE a.status <> CASE
+      WHEN EXISTS (SELECT 1 FROM settlements s WHERE s.account_id = a.id) THEN 'closed'
+      WHEN EXISTS (SELECT 1 FROM audit_events e WHERE e.entity_id = a.id AND e.action = 'account.cancel') THEN 'cancelled' ELSE 'active' END`), 'Every account is open or closed as recorded.', 'Accounts whose status differs from the records')
+    check('Collateral status', n(`SELECT 1 FROM collaterals c WHERE (c.status = 'released') <>
+      EXISTS (SELECT 1 FROM audit_events e WHERE e.entity_id = c.id AND e.action = 'collateral.release')`), 'Every item is held or released as recorded.', 'Items whose status differs from the records')
+    check('Changes outside the app', db.brokenSeals().map((t) => t.replaceAll('_', ' ')).join(', '), 'Entries, terms, expenses, approvals and history are exactly as the app saved them.', 'Records were changed, added or removed outside the app')
     check('Audit history', findBrokenAudit(db) ?? '', 'The history is complete and unchanged.', 'The history was altered at event')
     return { checkedAt: this.now(), ok: checks.every((c) => c.ok), checks }
   }

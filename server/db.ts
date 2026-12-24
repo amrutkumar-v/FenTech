@@ -1,4 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 
@@ -10,6 +11,9 @@ import { dirname } from 'node:path'
  *    append-only. Triggers reject UPDATE and DELETE, whatever the caller does.
  *  - WAL with synchronous=FULL: a committed entry survives a power cut, and an
  *    interrupted one disappears completely.
+ *  - Every append-only table has a seal: a running fingerprint of its rows, kept
+ *    in the same transaction. A row changed, added or removed outside the
+ *    application no longer matches it (see brokenSeals).
  */
 
 const APPEND_ONLY = [
@@ -25,6 +29,12 @@ const APPEND_ONLY = [
   'schedule_lines',
   'audit_events',
 ]
+
+/** Sealed columns per table. Accounts are included without the columns that change while an account lives. */
+const SEALED: Record<string, string> = {
+  ...Object.fromEntries([...APPEND_ONLY, 'owner_approvals'].map((t) => [t, '*'])),
+  accounts: 'id, customer_id, finance_type, collateral_backed, agreed_principal, start_date, notes, created_at',
+}
 
 const appendOnlyTriggers = APPEND_ONLY.map(
   (t) => `
@@ -293,11 +303,29 @@ const MIGRATIONS: string[] = [
   CREATE TRIGGER owner_approvals_no_update BEFORE UPDATE ON owner_approvals BEGIN SELECT RAISE(ABORT, 'owner_approvals is append-only'); END;
   CREATE TRIGGER owner_approvals_no_delete BEFORE DELETE ON owner_approvals BEGIN SELECT RAISE(ABORT, 'owner_approvals is append-only'); END;
   `,
+  // Existing rows are sealed right after this, in the same transaction. See migrate().
+  // A later version that adds a column to a sealed table has to seal that table again.
+  `
+  CREATE TABLE seals (table_name TEXT PRIMARY KEY, rows INTEGER NOT NULL, hash TEXT NOT NULL) STRICT;
+  `,
 ]
+const SEALS_SINCE = 3
 
 export const SCHEMA_VERSION = MIGRATIONS.length
 
 export type Row = Record<string, SQLInputValue>
+
+interface Seal { rows: number; hash: string }
+
+const DAMAGED = 'The database file is damaged and cannot be used. Do not enter anything. Restore the last good backup: see "When something goes wrong" in docs/OPERATIONS.md.'
+
+/** SQLite's own codes for "malformed" (11) and "not a database" (26). */
+export const isDamage = (err: unknown): boolean => [11, 26].includes(((err as { errcode?: number }).errcode ?? 0) & 0xff)
+
+const extendSeal = (seal: Seal, row: object): Seal => ({
+  rows: seal.rows + 1,
+  hash: createHash('sha256').update(JSON.stringify([seal.hash, ...Object.values(row)])).digest('hex'),
+})
 
 export class Db {
   readonly path: string
@@ -309,14 +337,29 @@ export class Db {
     const existed = path !== ':memory:' && existsSync(path)
     this.path = path
     this.raw = new DatabaseSync(path, { timeout: 5000 })
-    this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;')
-    this.migrate(existed)
+    try {
+      this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;')
+      this.migrate(existed)
+    } catch (err) {
+      if (this.raw.isOpen) this.raw.close()
+      throw isDamage(err) ? new Error(DAMAGED, { cause: err }) : err
+    }
+  }
+
+  /** Reads the whole file once. Throws when any part of it is damaged. */
+  assertUndamaged(): void {
+    let ok = false
+    try {
+      ok = this.get<{ quick_check: string }>('PRAGMA quick_check(1)')?.quick_check === 'ok'
+    } catch (err) {
+      if (!isDamage(err)) throw err
+    }
+    if (!ok) throw new Error(DAMAGED)
   }
 
   private migrate(existed: boolean): void {
     const current = Number(this.get<{ user_version: number }>('PRAGMA user_version')!.user_version)
     if (current > SCHEMA_VERSION) {
-      this.raw.close()
       throw new Error(
         `This database (schema ${current}) was written by a newer version of the application (supports ${SCHEMA_VERSION}). Update the application first.`,
       )
@@ -328,6 +371,7 @@ export class Db {
     }
     this.tx(() => {
       for (let v = current; v < SCHEMA_VERSION; v += 1) this.raw.exec(MIGRATIONS[v]!)
+      if (current < SEALS_SINCE) for (const table of Object.keys(SEALED)) this.saveSeal(table, this.computeSeal(table))
       this.raw.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`)
     })
   }
@@ -350,6 +394,29 @@ export class Db {
       `INSERT INTO ${table} (${keys.join(',')}) VALUES (${keys.map(() => '?').join(',')})`,
       ...keys.map((k) => row[k]!),
     )
+    const columns = SEALED[table]
+    if (!columns) return
+    const seal = this.get<Seal>('SELECT rows, hash FROM seals WHERE table_name = ?', table) ?? { rows: 0, hash: '' }
+    this.saveSeal(table, extendSeal(seal, this.get<object>(`SELECT ${columns} FROM ${table} WHERE rowid = last_insert_rowid()`)!))
+  }
+
+  private saveSeal(table: string, seal: Seal): void {
+    this.run('INSERT INTO seals VALUES (?, ?, ?) ON CONFLICT(table_name) DO UPDATE SET rows = excluded.rows, hash = excluded.hash', table, seal.rows, seal.hash)
+  }
+
+  private computeSeal(table: string): Seal {
+    let seal: Seal = { rows: 0, hash: '' }
+    for (const row of this.raw.prepare(`SELECT ${SEALED[table]} FROM ${table} ORDER BY rowid`).iterate()) seal = extendSeal(seal, row)
+    return seal
+  }
+
+  /** Tables whose rows differ from what the application wrote. */
+  brokenSeals(): string[] {
+    return Object.keys(SEALED).filter((table) => {
+      const stored = this.get<Seal>('SELECT rows, hash FROM seals WHERE table_name = ?', table)
+      const actual = this.computeSeal(table)
+      return stored?.rows !== actual.rows || stored.hash !== actual.hash
+    })
   }
 
   /** All or nothing. Nested calls use savepoints, so an inner failure can be caught safely. */

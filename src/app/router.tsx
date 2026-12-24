@@ -17,7 +17,7 @@ const entry = () => import('@/features/payments/EntryPage')
 function RouteError() {
   const error = useRouteError()
   const updated = error instanceof Error && /dynamically imported|module script/i.test(error.message)
-  if (isRouteErrorResponse(error) && error.status === 404) return <EmptyState title="Page not found" action={<ButtonLink to="/">Dashboard</ButtonLink>} />
+  if (isRouteErrorResponse(error) && error.status === 404) return <EmptyState heading="h1" title="Page not found" action={<ButtonLink to="/">Dashboard</ButtonLink>} />
   return (
     <div>
       <ErrorState title={updated ? 'This page could not be opened' : 'This page has a problem'} message={updated ? 'The connection is missing or the app was updated.' : 'Your saved records are not affected.'} />

@@ -4,11 +4,12 @@ import { AlertTriangle, Inbox, Lock, RotateCw } from 'lucide-react'
 import { errorMessage } from '@/api/errors'
 import { Button } from './Button'
 
-export function EmptyState({ title, description, action, icon }: { title: string; description?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
+/** Pass heading="h1" when this is the whole page. Inside a page it is a message, not a section. */
+export function EmptyState({ title, description, action, icon, heading: Title = 'p' }: { heading?: 'p' | 'h1'; title: string; description?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex flex-col items-center px-6 py-10 text-center">
       <div className="mb-3 text-text-muted">{icon ?? <Inbox className="size-8" aria-hidden />}</div>
-      <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+      <Title className="text-sm font-semibold text-text-primary">{title}</Title>
       {description && <p className="mt-1 max-w-md text-sm text-text-secondary">{description}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -27,7 +28,7 @@ export function ErrorState({ title = 'This could not be loaded', message, onRetr
 }
 
 export function PermissionDenied() {
-  return <EmptyState icon={<Lock className="size-8" aria-hidden />} title="Only the administrator can open this" description="Ask the administrator if you need something from this page." />
+  return <EmptyState heading="h1" icon={<Lock className="size-8" aria-hidden />} title="Only the administrator can open this" description="Ask the administrator if you need something from this page." />
 }
 
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {

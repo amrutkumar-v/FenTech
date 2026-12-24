@@ -118,7 +118,7 @@ async function main(): Promise<void> {
       const check = app.reports.integrity()
       app.db.close()
       console.log(`Restored. ${check.ok ? 'All integrity checks passed.' : `PROBLEMS: ${check.checks.filter((x) => !x.ok).map((x) => x.detail).join('; ')}`}`)
-      if (r.previous) console.log(`The previous database was kept: ${r.previous}`)
+      if (r.previous) console.log(`The previous database was ${r.damaged ? 'damaged. It was kept unchanged' : 'kept'}: ${r.previous}`)
       return
     }
     case 'check': {

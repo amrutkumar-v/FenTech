@@ -13,7 +13,17 @@ if (!lock) {
   console.error('The system is already running for this database. Close the other window first.')
   process.exit(1)
 }
-const app = createApp(new Db(config.dbPath), new Clock(config.timeZone), config)
+function open() {
+  try {
+    const db = new Db(config.dbPath)
+    db.assertUndamaged() // better not to start than to write into a damaged file
+    return createApp(db, new Clock(config.timeZone), config)
+  } catch (err) {
+    console.error(`The system did not start. ${(err as Error).message}`)
+    process.exit(1)
+  }
+}
+const app = open()
 
 if (config.demo && app.auth.userCount() === 0) seedDemo(app)
 

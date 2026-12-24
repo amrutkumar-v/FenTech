@@ -71,6 +71,19 @@ Phones need HTTPS: without it the browser will not install the app or let it wor
 - Settings → Backup and data check: the last backup is recent, and the data check passes.
 - Settings → Entries on this device, on each device: nothing waiting, nothing refused.
 
+## Reconciliation
+
+Once a month, or whenever a figure is doubted:
+
+1. Cashbook: the counted cash matches the expected cash, and every difference has a note.
+2. Bank and UPI: compare Reports → Collections and the transaction list (method UPI or bank) with the bank statement, by reference number.
+3. Reports → Outstanding: compare the total and a few accounts with the customers' receipts.
+4. Settings → Backup and data check → Run check.
+
+What the data check proves: the file is intact, entries add up, corrections cancel their originals, receipts show the ledger's amounts and dates, balances agree with a second calculation, and the audit history is unbroken. *Changes outside the app* compares entries, receipts, terms, expenses, cash counts, schedules, approvals and history with a fingerprint stored when they were saved.
+
+What it does **not** notice: changes to customer details, photos, users or follow-up notes, changes made before the upgrade to 1.0.1, and the work of a skilled person with access to the computer who also recalculates the fingerprints. The Windows account and disk encryption protect against that, and printed receipts and older backups allow a comparison.
+
 ## Every month
 
 - Test the newest backup (one button).
@@ -95,6 +108,10 @@ Open the entry, choose Reverse and give a reason, then record it correctly. A ca
 
 **Power cut or crash.** Start the server again and run `npm run check`. Every confirmed entry is on disk.
 
+**The server does not start and says that the database file is damaged.** The whole file is checked at every start, and the server does not write into a damaged one. Make a copy of the `data` folder. Restore the last good backup, as described below.
+
+**Something else fails.** The reason is in the black window. There is no log file, so copy the text before closing it.
+
 **Data check reports a problem.** Stop entering records. Make a copy of the `data` folder, then restore the last good backup.
 
 **Restore a backup.**
@@ -104,7 +121,7 @@ Open the entry, choose Reverse and give a reason, then record it correctly. A ca
 3. `npm run restore -- "E:\finance-backups\finance-….fmsbackup"` and type `RESTORE`.
 4. `npm start`. Everybody signs in again.
 
-The replaced database is kept as `data/finance.sqlite.replaced-…`. Entries made after the backup must be entered again.
+This also works when the current database is damaged or missing. The replaced database is kept as `data/finance.sqlite.replaced-…`; a damaged one stays exactly as it was, with its `-wal` and `-shm` files. Keep them until the records have been compared. Entries made after the backup must be entered again.
 
 **New computer.** Install as above, without `npm run setup`, then restore. Users and passwords are in the backup.
 

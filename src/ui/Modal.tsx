@@ -10,8 +10,14 @@ export function Modal({ open, onClose, title, children, footer, wide }: {
   useEffect(() => {
     const dialog = ref.current
     if (!dialog || !open) return
+    const opener = document.activeElement
     dialog.showModal()
-    return () => dialog.close()
+    return () => {
+      dialog.close()
+      // React has already removed the dialog, so the browser cannot return the focus itself.
+      const lost = !document.activeElement || document.activeElement === document.body
+      if (lost && opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true })
+    }
   }, [open])
   if (!open) return null // unmounted contents never keep old input
   return (
