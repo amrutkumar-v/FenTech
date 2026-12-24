@@ -5,6 +5,7 @@ import type { PaymentMethod, TransactionType } from '@/domain/types'
 import { ReportPage } from '@/features/reports/ReportPage'
 import { PAYMENT_METHOD_LABELS, plural, TRANSACTION_TYPE_LABELS } from '@/lib/format'
 import { periodLabel } from '@/lib/dates'
+import { useDebounced } from '@/lib/useDebounced'
 import { Card } from '@/ui/Card'
 import { Field, Input, Select } from '@/ui/Input'
 import { Pagination } from '@/ui/Pagination'
@@ -20,7 +21,7 @@ export default function TransactionsPage() {
   const [search, setSearch] = useState('')
   const [type, setType] = useState<TransactionType | ''>('')
   const [method, setMethod] = useState<PaymentMethod | ''>('')
-  const filter = { range: period.range, search: search.trim() || undefined, type: type || undefined, method: method || undefined }
+  const filter = { range: period.range, search: useDebounced(search.trim()) || undefined, type: type || undefined, method: method || undefined }
   const key = JSON.stringify(filter)
   const [page, setPage] = useState({ key, no: 1 })
   const no = page.key === key ? page.no : 1

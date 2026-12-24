@@ -96,7 +96,7 @@ function ExpenseDialog({ date: initial, onClose }: { date: string; onClose: () =
   return (
     <Modal open onClose={onClose} title="Record an expense" footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button type="submit" form="expense-form" loading={action.busy}>Save expense</Button></>}>
       <form id="expense-form" onSubmit={(e) => void save(e)} noValidate className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Amount (₹)" htmlFor="exp-amount" required error={errors.amount}><MoneyInput id="exp-amount" value={amount} onChange={setAmount} /></Field>
           <Field label="Date" htmlFor="exp-date" required error={errors.date}><Input id="exp-date" type="date" max={todayISO()} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         </div>
@@ -131,10 +131,17 @@ function daySheet(c: CashbookDay): Sheet {
 
 export default function CashbookPage() {
   const toast = useToast()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const [picked, setDate] = useState(params.get('date') ?? todayISO())
   const date = picked || todayISO()
-  const [dialog, setDialog] = useState<'opening' | 'count' | 'expense' | null>(null)
+  const [dialog, setDialog] = useState<'opening' | 'count' | 'expense' | null>(() => {
+    const asked = params.get('do') // from a shortcut on the dashboard
+    return asked === 'expense' || asked === 'count' ? asked : null
+  })
+  const close = () => {
+    setDialog(null)
+    if (params.has('do')) setParams({}, { replace: true }) // a reload must not open it again
+  }
   const [reversing, setReversing] = useState<Expense | null>(null)
   const query = useQuery({ queryKey: ['cashbook', date], queryFn: () => getApi().getCashbook(date), placeholderData: (p) => p })
   const expenses = useQuery({ queryKey: ['expenses', date], queryFn: () => getApi().listExpenses({ range: { from: date, to: date }, pageSize: 500 }), placeholderData: (p) => p })
@@ -182,8 +189,8 @@ export default function CashbookPage() {
           </div>
         )}
       </Loaded>
-      {day && (dialog === 'opening' || dialog === 'count') && <CashDialog mode={dialog} day={day} onClose={() => setDialog(null)} />}
-      {dialog === 'expense' && <ExpenseDialog date={date} onClose={() => setDialog(null)} />}
+      {day && (dialog === 'opening' || dialog === 'count') && <CashDialog mode={dialog} day={day} onClose={close} />}
+      {dialog === 'expense' && <ExpenseDialog date={date} onClose={close} />}
       {reversing && <ReverseDialog what="expense" entry={{ amount: reversing.amount, date: reversing.date, label: cap(reversing.category) }} onClose={() => setReversing(null)} submit={(i) => getApi().reverseExpense(reversing.id, i)} onDone={() => { setReversing(null); toast.success('Expense reversed') }} />}
     </ReportPage>
   )

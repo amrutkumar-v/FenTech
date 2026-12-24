@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import { isIP } from 'node:net'
+import { gzipSync } from 'node:zlib'
 import { can, type Permission } from '../src/domain/permissions.ts'
 import type { Session, User } from '@/domain/types'
 import type { Config } from './config.ts'
@@ -13,7 +14,9 @@ import { cashbookDay } from './cashbook.ts'
 import { Commands } from './commands.ts'
 import { listAudit, type Clock } from './core.ts'
 import type { Db } from './db.ts'
+import { DEMO_LOGINS } from './demo.ts'
 import { AppError, forbidden, invalid, notFound } from './errors.ts'
+import { SECURITY_HEADERS } from './headers.ts'
 import { insights, searchRecords } from './insights.ts'
 import { importLegacy } from './legacy.ts'
 import { checkRange, Reports } from './reports.ts'
@@ -159,6 +162,9 @@ on('POST', '/backup/restore-test', 'backup:restore', ({ app, user }) => app.back
 on('GET', '/integrity', 'backup:view', ({ app }) => app.reports.integrity())
 on('POST', '/import/legacy', 'backup:restore', ({ app, user, body }) => importLegacy(app.books, user, body))
 
+/** Would lock out other visitors, or let a stranger fill the disk of a hosted demonstration. */
+const SHARED_DEMO_OFF = [/^POST \/auth\/password$/, /^DELETE \/sessions\//, /^POST \/sessions\//, /^GET \/sessions$/, /^POST \/import\//, /^POST \/backup/, /^PUT \/business$/]
+
 /* ------------------------------------------------------------------ */
 /* Transport                                                           */
 /* ------------------------------------------------------------------ */
@@ -167,11 +173,6 @@ const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.woff2': 'font/woff2', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.map': 'application/json',
 }
-
-const CSP = [
-  "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' blob: data:", "font-src 'self'",
-  "connect-src 'self'", "worker-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'",
-].join('; ')
 
 function readBody(req: IncomingMessage, limit: number): Promise<unknown> {
   return new Promise((resolve, reject) => {
@@ -242,7 +243,7 @@ export function createHttpServer(app: App): Server {
       const origin = req.headers.origin
       if (origin && origin !== config.publicOrigin && !(URL.canParse(origin) && new URL(origin).host === req.headers.host)) throw forbidden()
     }
-    if (path === '/meta' && method === 'GET') return send(res, 200, { demo: config.demo, locked: !config.demo && !isApproved(app.db), setupRequired: auth.userCount() < 2 })
+    if (path === '/meta' && method === 'GET') return send(res, 200, { demo: config.demo, locked: !config.demo && !isApproved(app.db), setupRequired: auth.userCount() < 2, ...(config.demo ? { demoLogins: Object.values(DEMO_LOGINS), ...(config.demoNotice ? { notice: config.demoNotice } : {}), ...(config.demoShared ? { shared: true } : {}) } : {}) })
     if (path === '/auth/login' && method === 'POST') {
       const b = (await readBody(req, 10_000)) as { email?: unknown; password?: unknown }
       if (typeof b.email !== 'string' || typeof b.password !== 'string' || b.password.length > 1000) throw invalid('Enter your email and password.')
@@ -284,6 +285,7 @@ export function createHttpServer(app: App): Server {
       if (route.method !== method) continue
       if (!can(session.user.role, route.permission)) throw forbidden()
       if (method !== 'GET' && !config.demo && needsApproval(route.permission, path) && !isApproved(app.db)) throw new AppError(423, LOCKED_MESSAGE)
+      if (config.demoShared && SHARED_DEMO_OFF.some((r) => r.test(`${method} ${path}`))) throw new AppError(403, 'This is switched off in the public demonstration, because visitors share the sign-ins.')
       let p: string[]
       try {
         p = m.slice(1).map(decodeURIComponent)
@@ -297,6 +299,9 @@ export function createHttpServer(app: App): Server {
     }
     throw pathExists ? new AppError(405, 'Not supported.') : notFound('Page')
   }
+
+  /** Built files with a content hash in their name never change, so each is compressed once. */
+  const packed = new Map<string, Buffer>()
 
   function assets(req: IncomingMessage, res: ServerResponse, url: URL): void {
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new AppError(405, 'Not supported.')
@@ -312,22 +317,28 @@ export function createHttpServer(app: App): Server {
       file = join(config.distDir, 'index.html')
       if (!existsSync(file)) throw new AppError(503, 'The interface is not built yet. Run "npm run build" first.')
     }
-    res.writeHead(200, {
+    const hashed = name.startsWith(`${sep}assets${sep}`)
+    const headers: Record<string, string> = {
       'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
-      'Cache-Control': url.pathname.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
-    })
+      'Cache-Control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
+    }
+    // Only the public program files are compressed, never an answer with records in it.
+    if (hashed && /\.(js|css)$/.test(file)) {
+      headers.Vary = 'Accept-Encoding'
+      if (/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+        const data = packed.get(file) ?? gzipSync(readFileSync(file))
+        packed.set(file, data)
+        res.writeHead(200, { ...headers, 'Content-Encoding': 'gzip', 'Content-Length': String(data.length) }).end(req.method === 'HEAD' ? undefined : data)
+        return
+      }
+    }
+    res.writeHead(200, headers)
     if (req.method === 'HEAD') res.end()
     else createReadStream(file).pipe(res)
   }
 
   const server = createServer((req, res) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff')
-    res.setHeader('X-Frame-Options', 'DENY')
-    res.setHeader('Referrer-Policy', 'no-referrer')
-    res.setHeader('Permissions-Policy', 'geolocation=(), microphone=(), payment=()')
-    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin')
-    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin')
-    res.setHeader('Content-Security-Policy', CSP)
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value)
     if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000')
     void (async () => {
       try {

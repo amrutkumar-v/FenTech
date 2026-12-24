@@ -1,7 +1,7 @@
 {
   "name": "finance-management-system",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Private Finance Management System: customers, accounts, ledgers, receipts, cashbook and reports.",
   "type": "module",
   "scripts": {
@@ -17,6 +17,7 @@
     "restore": "node server/cli.ts restore",
     "check": "node server/cli.ts check",
     "build": "npm run typecheck && vite build",
+    "build:demo": "npm run build && node demo/build.mjs",
     "lint": "oxlint src server",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import { useAuth } from '@/features/auth/AuthProvider'
 import type { Permission } from '@/domain/permissions'
 import { Card, PageHeader } from '@/ui/Card'
@@ -26,10 +27,10 @@ export default function ReportsHubPage() {
   return (
     <div>
       <PageHeader title="Reports" subtitle="Each report can be printed, saved as PDF, or exported to Excel and CSV." />
-      <div className="space-y-6">
+      <div className="space-y-7">
         {GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => !i.needs || can(i.needs)) })).filter((g) => g.items.length).map((g) => (
-          <section key={g.title}><h2 className="mb-2 text-sm font-semibold">{g.title}</h2>
-            <Card className="overflow-hidden"><ul className="divide-y divide-border-base">{g.items.map((i) => <li key={i.to}><Link to={i.to} className="block px-4 py-3 hover:bg-surface-hover"><span className="block text-sm font-medium">{i.title}</span><span className="text-xs text-text-muted">{i.text}</span></Link></li>)}</ul></Card>
+          <section key={g.title}><h2 className="mb-2.5 text-[0.9375rem] font-semibold tracking-tight">{g.title}</h2>
+            <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">{g.items.map((i) => <li key={i.to}><Card className="h-full transition-colors hover:border-accent/50"><Link to={i.to} className="flex h-full items-center justify-between gap-3 rounded-xl px-4 py-3.5"><span><span className="block text-sm font-medium">{i.title}</span><span className="mt-0.5 block text-[0.8125rem] text-text-muted">{i.text}</span></span><ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden /></Link></Card></li>)}</ul>
           </section>
         ))}
       </div>

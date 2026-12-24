@@ -75,7 +75,7 @@ function AccountForm({ customer }: { customer: CustomerDetail }) {
           <Select id="financeType" value={type} onChange={(e) => setType(e.target.value as FinanceType)}><option value="">Choose…</option>{TYPES.map((t) => <option key={t} value={t}>{FINANCE_TYPE_LABELS[t]}</option>)}</Select>
         </Field>
         {existing && <Notice tone="danger" title={`${customer.name} already has this type of account`}>One account per finance type is allowed. <Link className="underline" to={`/accounts/${existing.id}`}>Open the existing account</Link></Notice>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Principal agreed (₹)" htmlFor="disbursedAmount" required error={errors.disbursedAmount}><MoneyInput id="disbursedAmount" value={amount} onChange={setAmount} /></Field>
           <Field label="Start date" htmlFor="startDate" required error={errors.startDate}><Input id="startDate" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} /></Field>
         </div>
@@ -88,7 +88,7 @@ function AccountForm({ customer }: { customer: CustomerDetail }) {
             {type === 'other' && <Check checked={backedOther} onChange={setBackedOther}>An item or document is kept as security</Check>}
             {backed && (
               <>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label="Description" htmlFor="description" required error={errors['collateral.description']}><Input id="description" value={item.description} placeholder="e.g. Necklace, 22 carat, 40 g" onChange={(e) => setItem({ ...item, description: e.target.value })} /></Field>
                   <Field label="Reference" htmlFor="colReference" hint="Optional document or tag number"><Input id="colReference" value={item.reference} onChange={(e) => setItem({ ...item, reference: e.target.value })} /></Field>
                 </div>

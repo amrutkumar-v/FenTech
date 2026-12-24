@@ -386,6 +386,12 @@ export interface AppMeta {
   /** Real entries are refused until the owner's approval is recorded. */
   locked: boolean
   setupRequired: boolean
+  /** Published sign-in details of the demonstration. Never sent by a real installation. */
+  /** An extra line for the demonstration banner, set by the hosted demonstration. */
+  notice?: string
+  /** Visitors share the sign-ins, so passwords and devices cannot be managed. */
+  shared?: boolean
+  demoLogins?: { name: string; email: string; password: string }[]
 }
 
 export interface IntegrityReport {

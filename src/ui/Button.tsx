@@ -6,18 +6,18 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
 type Size = 'sm' | 'md' | 'lg'
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover',
+  primary: 'bg-brand text-white shadow-card hover:bg-brand-hover',
   secondary: 'border border-border-base bg-surface-raised text-text-primary hover:border-border-strong hover:bg-surface-hover',
   ghost: 'text-text-secondary hover:bg-surface-hover hover:text-text-primary',
   danger: 'bg-danger-fill text-white hover:bg-danger-fill-hover',
 }
 const sizes: Record<Size, string> = {
-  sm: 'min-h-9 px-3 text-xs gap-1.5',
+  sm: 'min-h-9 px-3 text-[0.8125rem] gap-1.5',
   md: 'min-h-10 px-4 text-sm gap-2',
   lg: 'min-h-11 px-5 text-base gap-2',
 }
 const look = (variant: Variant, size: Size, className: string) =>
-  `inline-flex items-center justify-center rounded-lg text-center font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`
+  `inline-flex items-center justify-center rounded-lg text-center font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 ${variants[variant]} ${sizes[size]} ${className}`
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant

@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { FileSpreadsheet, FileText, Printer } from 'lucide-react'
+import { Download, FileSpreadsheet, FileText, Printer } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { formatDateTime } from '@/lib/dates'
 import { download, type Sheet } from '@/lib/export'
-import { Button } from '@/ui/Button'
 import { PageHeader } from '@/ui/Card'
+import { ActionMenu } from '@/ui/Menu'
 import { useToast } from '@/ui/Toast'
 
 export const useBusiness = () => useQuery({ queryKey: ['business'], queryFn: () => getApi().getBusinessProfile(), staleTime: 5 * 60_000 })
@@ -37,11 +37,11 @@ export function ReportPage({ title, about, generatedAt, sheets, filters, back = 
       <PageHeader
         title={title} subtitle={about} back={back ?? undefined}
         actions={sheets && (
-          <>
-            <Button variant="secondary" size="sm" icon={<Printer className="size-4" aria-hidden />} onClick={() => window.print()}>Print or PDF</Button>
-            <Button variant="secondary" size="sm" icon={<FileSpreadsheet className="size-4" aria-hidden />} onClick={() => save('xlsx')}>Excel</Button>
-            <Button variant="secondary" size="sm" icon={<FileText className="size-4" aria-hidden />} onClick={() => save('csv')}>CSV</Button>
-          </>
+          <ActionMenu label="Export" icon={<Download className="size-4" aria-hidden />} items={[
+            { label: 'Print or PDF', icon: <Printer aria-hidden />, run: () => window.print() },
+            { label: 'Excel', icon: <FileSpreadsheet aria-hidden />, run: () => save('xlsx') },
+            { label: 'CSV', icon: <FileText aria-hidden />, run: () => save('csv') },
+          ]} />
         )}
       />
       {filters}

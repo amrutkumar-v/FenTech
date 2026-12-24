@@ -1,10 +1,11 @@
-import { useDeferredValue, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import type { Customer } from '@/domain/types'
 import { formatINR, plural } from '@/lib/format'
+import { useDebounced } from '@/lib/useDebounced'
 import { StatusBadge } from '@/ui/Badge'
 import { ButtonLink } from '@/ui/Button'
 import { Card, PageHeader } from '@/ui/Card'
@@ -21,7 +22,7 @@ export default function CustomersPage() {
   const [input, setInput] = useState('')
   const [status, setStatus] = useState<'active' | 'inactive' | 'all'>('active')
   const [page, setPage] = useState(1)
-  const search = useDeferredValue(input.trim())
+  const search = useDebounced(input.trim())
   const query = useQuery({
     queryKey: ['customers', { search, status, page }],
     queryFn: () => getApi().listCustomers({ search: search || undefined, status: status === 'all' ? undefined : status, page, pageSize: 25 }),
@@ -47,7 +48,7 @@ export default function CustomersPage() {
                         <Avatar customer={c} />
                         <span className="min-w-0 flex-1">
                           <span className="flex items-center gap-2 font-medium"><span className="truncate">{c.name}</span>{c.accounts.some((a) => a.status === 'overdue') && <StatusBadge status="overdue" />}{c.status === 'inactive' && <StatusBadge status="inactive" />}</span>
-                          <span className="num block truncate text-xs text-text-muted">{c.phone} · {plural(c.activeAccountCount, 'open account')}</span>
+                          <span className="num block text-xs text-text-muted">{c.phone} · {plural(c.activeAccountCount, 'open account')}</span>
                         </span>
                         <span className="num shrink-0 text-right text-sm font-semibold">{formatINR(c.totalOutstanding.total)}</span>
                       </Link>

@@ -1,6 +1,6 @@
 # Implementation report
 
-State on 23 December 2026, release 1.0.1.
+State on 23 December 2026, release 1.0.2.
 
 ## What changed
 
@@ -32,5 +32,15 @@ Corrections only. Calculation rules and screens are the same.
 - **Data check** compares every append-only table with a running fingerprint (`seals`, database version 3), and account and collateral status with the records. The upgrade adds one table, changes no existing row, and first saves a copy as `finance.sqlite.before-v3-…`. Version 1.0.0 refuses the upgraded database.
 - **Start** checks the whole file and stops with a clear message when it is damaged.
 - Keyboard focus returns to the button that opened a dialog. Empty-state messages are no longer headings.
+
+## Release 1.0.2
+
+Screens, speed and the online demonstration. Calculation rules, ledger, approval lock and database version (3) are the same, so 1.0.1 and 1.0.2 open each other's database.
+
+- **Look:** new navigation (sidebar, icon strip on tablets, bottom bar on phones), dashboard, headings, dialogs that open as a sheet on phones, loading outlines, one Export menu on reports.
+- **Fewer steps:** interest can be posted from the payment page; expense and cash count open from the dashboard; the save button shows the amount.
+- **Speed:** the program is split and sent compressed, and searches wait until typing stops. The first script was one uncompressed file of 518 kB; it is now three files, 162 kB as sent.
+- **Accessibility:** larger touch targets, a title for every page, focus moves to the new page, no sideways scrolling from 360 pixels.
+- **Demonstration:** `demo/` hosts invented records. The server has a shared-demo mode (`FMS_DEMO_SHARED`) that switches off password changes, device lists, imports, manual backups and business details. It works only together with `FMS_DEMO`.
 
 Test results, open defects and known limits: [READINESS-REPORT.md](READINESS-REPORT.md).

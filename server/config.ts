@@ -19,6 +19,10 @@ export interface Config {
   backupPassphrase: string | null
   backupEveryHours: number
   demo: boolean
+  /** Extra line for visitors of a hosted demonstration. */
+  demoNotice: string | null
+  /** Hosted demonstration: visitors share the sign-ins, so nobody may change them. */
+  demoShared: boolean
 }
 
 function num(name: string, fallback: number): number {
@@ -35,17 +39,19 @@ export function loadConfig(): Config {
   return {
     host: env.FMS_HOST ?? '127.0.0.1',
     port: num('FMS_PORT', 8790),
-    dbPath: resolve(root, demo ? 'data/demo.sqlite' : (env.FMS_DB ?? 'data/finance.sqlite')),
+    dbPath: resolve(root, demo ? (env.FMS_DEMO_DB ?? 'data/demo.sqlite') : (env.FMS_DB ?? 'data/finance.sqlite')),
     distDir: resolve(root, 'dist'),
     publicOrigin: env.FMS_PUBLIC_ORIGIN?.replace(/\/$/, '') || null,
     timeZone: env.FMS_TIMEZONE ?? 'Asia/Kolkata',
     idleHours: num('FMS_SESSION_IDLE_HOURS', 12),
     maxDays: num('FMS_SESSION_MAX_DAYS', 7),
     backupDirs: demo
-      ? [resolve(root, 'data/demo-backups')]
+      ? [resolve(root, env.FMS_DEMO_BACKUPS ?? 'data/demo-backups')]
       : (env.FMS_BACKUP_DIRS ?? '').split(';').map((s) => s.trim()).filter(Boolean).map((s) => resolve(root, s)),
     backupPassphrase: demo ? 'demo-only-passphrase' : (env.FMS_BACKUP_PASSPHRASE || null),
     backupEveryHours: num('FMS_BACKUP_EVERY_HOURS', 0),
     demo,
+    demoNotice: demo ? env.FMS_DEMO_NOTICE || null : null,
+    demoShared: demo && env.FMS_DEMO_SHARED === '1',
   }
 }

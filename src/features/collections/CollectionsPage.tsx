@@ -44,15 +44,15 @@ function FollowUp({ item, onClose }: { item: DueItem; onClose: () => void }) {
 
 function DueRow({ item, onFollowUp }: { item: DueItem; onFollowUp: () => void }) {
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-5">
       <div className="min-w-0 flex-1 basis-56">
-        <p className="flex flex-wrap items-center gap-2 text-sm font-medium"><Link to={`/accounts/${item.accountId}`} className="hover:underline">{item.customerName}</Link><StatusBadge status={item.status} /></p>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium"><Link to={`/accounts/${item.accountId}`} className="inline-flex min-h-6 items-center hover:underline">{item.customerName}</Link><StatusBadge status={item.status} /></p>
         <p className="text-xs text-text-muted">{FINANCE_TYPE_LABELS[item.financeType]} · {formatDate(item.dueDate)}{item.overdueDays > 0 && ` · ${plural(item.overdueDays, 'day')} late`} · instalment {item.instalmentNo} of {item.instalmentCount}</p>
         {(item.followUpDone || item.followUpNote) && <p className="mt-0.5 text-xs text-text-secondary">{item.followUpDone ? 'Contacted' : 'Not contacted'}{item.followUpNote && `: ${item.followUpNote}`}</p>}
       </div>
       <div className="text-right"><p className="num text-sm font-semibold">{formatINR(item.balanceAmount)}</p>{item.paidAmount !== '0.00' && <p className="num text-xs text-text-muted">{formatINR(item.paidAmount)} paid</p>}</div>
-      <div className="flex gap-1.5">
-        <a href={`tel:${item.customerPhone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${item.customerName}`} title={item.customerPhone} className="inline-flex size-9 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover"><Phone className="size-4" aria-hidden /></a>
+      <div className="flex items-center gap-1.5 max-sm:w-full max-sm:justify-end">
+        <a href={`tel:${item.customerPhone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${item.customerName}`} title={item.customerPhone} className="inline-flex size-10 items-center justify-center rounded-lg text-text-secondary hover:bg-surface-hover"><Phone className="size-4" aria-hidden /></a>
         <Button size="sm" variant="ghost" onClick={onFollowUp}>Follow-up</Button>
         <ButtonLink size="sm" variant="secondary" to={`/payments/receipt?accountId=${item.accountId}`}>Payment</ButtonLink>
       </div>
@@ -81,10 +81,10 @@ export default function CollectionsPage() {
           const groups = [['Overdue', overdue], ['Due today', dueToday], [`Due by ${formatDate(until)}`, later]] as const
           return (
             <>
-              <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-3">
+              <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <Stat label="Due today" value={formatINR(sum(dueToday))} sub={plural(dueToday.length, 'instalment')} />
                 <Stat label="Overdue" value={formatINR(sum(overdue))} sub={plural(overdue.length, 'instalment')} tone={overdue.length ? 'danger' : 'default'} />
-                <Stat label="Received today" value={formatINR(received.data?.total.collected)} sub={received.data && plural(received.data.total.receipts, 'payment')} to="/reports/daily" />
+                <Stat label="Received today" value={formatINR(received.data?.total.collected)} className="max-sm:col-span-2" sub={received.data && plural(received.data.total.receipts, 'payment')} to="/reports/daily" />
               </div>
               <Segmented className="mb-4" label="Show" value={view} onChange={setView} options={[{ id: 'now', label: 'Due now' }, { id: 'week', label: 'Next 7 days' }, { id: 'month', label: 'Next 30 days' }]} />
               <div className="space-y-6">

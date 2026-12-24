@@ -26,8 +26,8 @@ export function accountColumns(total?: OutstandingBreakdown): Column<AccountSumm
     { header: 'Customer', value: (a) => a.customerName, render: (a) => <Link className="font-medium hover:underline" to={`/accounts/${a.id}`}>{a.customerName}</Link>, total: total && 'Total' },
     { header: 'Account', value: (a) => FINANCE_TYPE_LABELS[a.financeType] },
     { header: 'Status', value: (a) => ACCOUNT_STATUS_LABELS[a.status], render: (a) => <StatusBadge status={a.status} /> },
-    { header: 'Principal', type: 'money', value: (a) => a.outstanding.principal, total: total?.principal }, { header: 'Interest', type: 'money', value: (a) => a.outstanding.interest, total: total?.interest },
-    { header: 'Other dues', type: 'money', value: (a) => a.outstanding.other, total: total?.other }, { header: 'Outstanding', type: 'money', value: (a) => a.outstanding.total, total: total?.total },
+    { header: 'Principal', type: 'money', value: (a) => a.outstanding.principal, total: total?.principal }, { header: 'Interest', type: 'money', quietZero: true, value: (a) => a.outstanding.interest, total: total?.interest },
+    { header: 'Other dues', type: 'money', quietZero: true, value: (a) => a.outstanding.other, total: total?.other }, { header: 'Outstanding', type: 'money', value: (a) => a.outstanding.total, total: total?.total },
     { header: 'Interest not posted', type: 'money', value: (a) => (a.unpostedInterest === '0.00' ? null : a.unpostedInterest) },
   ]
 }
@@ -58,7 +58,7 @@ export function OutstandingReportPage() {
 }
 
 export function typeColumns(rows: FinanceTypePerformance[]): Column<FinanceTypePerformance>[] {
-  const money = (header: string, pick: (r: FinanceTypePerformance) => string): Column<FinanceTypePerformance> => ({ header, type: 'money', value: pick, total: sum(rows.map(pick)) })
+  const money = (header: string, pick: (r: FinanceTypePerformance) => string): Column<FinanceTypePerformance> => ({ header, type: 'money', quietZero: header !== 'Outstanding now', value: pick, total: sum(rows.map(pick)) })
   return [
     { header: 'Finance type', value: (r) => FINANCE_TYPE_LABELS[r.financeType], total: 'Total' }, { header: 'Open', type: 'number', value: (r) => r.openAccounts, total: rows.reduce((s, r) => s + r.openAccounts, 0) }, { header: 'All', type: 'number', value: (r) => r.accounts, total: rows.reduce((s, r) => s + r.accounts, 0) },
     money('Disbursed', (r) => r.disbursed), money('Principal received', (r) => r.principalReceived), money('Interest received', (r) => r.interestReceived), money('Other received', (r) => r.otherReceived), money('Outstanding now', (r) => r.outstanding.total),

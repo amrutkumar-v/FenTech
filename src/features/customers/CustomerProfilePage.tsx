@@ -29,7 +29,7 @@ export default function CustomerProfilePage() {
             <PageHeader
               back={{ to: '/customers', label: 'Customers' }}
               title={<span className="flex items-center gap-3"><Avatar customer={c} className="size-12" />{c.name}{c.status === 'inactive' && <StatusBadge status="inactive" />}</span>}
-              subtitle={<a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="num inline-flex items-center gap-1.5 underline"><Phone className="size-3.5" aria-hidden />{c.phone}</a>}
+              subtitle={<a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="num inline-flex min-h-8 items-center gap-1.5 underline"><Phone className="size-3.5" aria-hidden />{c.phone}</a>}
               actions={
                 <>
                   {c.activeAccountCount > 0 && <ButtonLink to={`/payments/receipt?customerId=${c.id}`} size="sm" icon={<Receipt className="size-4" aria-hidden />}>Record payment</ButtonLink>}
@@ -38,8 +38,8 @@ export default function CustomerProfilePage() {
                 </>
               }
             />
-            <div className="grid items-start gap-6 xl:grid-cols-3">
-              <div className="min-w-0 space-y-6 xl:col-span-2">
+            <div className="grid items-start gap-6 min-[84rem]:grid-cols-3">
+              <div className="min-w-0 space-y-6 min-[84rem]:col-span-2">
                 <Card className="overflow-hidden">
                   <CardHeader title="Accounts" subtitle="One for each finance type" actions={can('accounts:write') && c.status === 'active' && <ButtonLink to={`/accounts/new?customerId=${c.id}`} size="sm" variant="secondary" icon={<Plus className="size-4" aria-hidden />}>Open account</ButtonLink>} />
                   {c.accounts.length === 0 ? <EmptyState title="No accounts yet" /> : (

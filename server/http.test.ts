@@ -1,5 +1,5 @@
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -206,5 +206,32 @@ describe('HTTP: sign-in, permissions and request checks', () => {
     expect((await call('DELETE', `/api/sessions/${adminSession.id}`, { cookie: op })).status).toBe(404)
     expect((await call('DELETE', `/api/sessions/${target.id}`, { cookie: admin })).status).toBe(204)
     expect((await call('GET', '/api/customers', { cookie: op })).status).toBe(401)
+  })
+
+  it('compresses only the public program files, and never an answer with records', async () => {
+    mkdirSync(join(dir, 'assets'))
+    const code = 'console.log(1);'.repeat(200)
+    writeFileSync(join(dir, 'assets', 'index-abc.js'), code)
+    const headers = { 'Accept-Encoding': 'gzip' }
+    const zipped = await call('GET', '/assets/index-abc.js', { headers })
+    expect(zipped.headers['content-encoding']).toBe('gzip')
+    expect(Number(zipped.headers['content-length'])).toBeLessThan(code.length / 4)
+    expect((await call('GET', '/assets/index-abc.js')).data).toBe(code)
+    const { session } = await signIn('operator')
+    expect((await call('GET', '/api/customers', { cookie: session, headers })).headers['content-encoding']).toBeUndefined()
+  })
+
+  it('offers sign-ins only in the demonstration, and lets nobody lock out other visitors of a shared one', async () => {
+    const { session } = await signIn('admin')
+    expect((await call('GET', '/api/meta')).data.demoLogins).toBeUndefined()
+    Object.assign(k.app.config, { demo: true })
+    expect((await call('GET', '/api/meta')).data.demoLogins).toHaveLength(2)
+    const change = { cookie: session, body: { currentPassword: 'wrong password', newPassword: 'another long password' } }
+    expect((await call('POST', '/api/auth/password', change)).status).not.toBe(403) // an own demo may change it
+    Object.assign(k.app.config, { demoShared: true })
+    for (const [method, path] of [['POST', '/auth/password'], ['GET', '/sessions'], ['POST', '/sessions/revoke-others'], ['DELETE', '/sessions/x'], ['POST', '/import/legacy'], ['POST', '/backup'], ['PUT', '/business']] as const) {
+      expect((await call(method, `/api${path}`, { cookie: session, ...(method.startsWith('P') ? { body: {} } : {}) })).status, path).toBe(403)
+    }
+    expect((await call('GET', '/api/customers', { cookie: session })).status).toBe(200)
   })
 })

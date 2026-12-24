@@ -1,15 +1,16 @@
-import { useDeferredValue, useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getApi } from '@/api/provider'
 import type { CustomerSummary } from '@/domain/types'
 import { formatINR, plural } from '@/lib/format'
+import { useDebounced } from '@/lib/useDebounced'
 import { Field, Input } from '@/ui/Input'
 import { Loaded } from '@/ui/States'
 
 /** Finds a customer by name or phone, however many there are. */
 export function CustomerPicker({ onPick, error }: { onPick: (c: CustomerSummary) => void; error?: string }) {
   const [q, setQ] = useState('')
-  const search = useDeferredValue(q.trim())
+  const search = useDebounced(q.trim())
   const query = useQuery({
     queryKey: ['customers', 'picker', search],
     queryFn: () => getApi().listCustomers({ search: search || undefined, status: 'active', page: 1, pageSize: 8 }),

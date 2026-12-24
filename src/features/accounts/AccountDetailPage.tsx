@@ -6,7 +6,7 @@ import { getApi } from '@/api/provider'
 import type { AccountSummary, LedgerRow } from '@/domain/types'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ReportPage } from '@/features/reports/ReportPage'
-import { entryDescription, EntryName } from '@/features/transactions/columns'
+import { entryDescription, EntryName, MethodName } from '@/features/transactions/columns'
 import { formatDate } from '@/lib/dates'
 import { FINANCE_TYPE_LABELS, formatINR, PAYMENT_METHOD_LABELS, plural } from '@/lib/format'
 import { addMoney } from '@/lib/money'
@@ -28,10 +28,10 @@ export const LEDGER_COLUMNS: Column<LedgerRow>[] = [
   { header: 'Date', type: 'date', value: (r) => r.transaction.date },
   { header: 'Entry', value: (r) => entryDescription(r.transaction), render: (r) => <EntryName t={r.transaction} /> },
   { header: 'Receipt', value: (r) => r.transaction.receiptNo, exportOnly: true },
-  { header: 'Method', value: (r) => PAYMENT_METHOD_LABELS[r.transaction.method] },
-  { header: 'Principal', type: 'money', value: (r) => r.transaction.effect.principal },
-  { header: 'Interest', type: 'money', value: (r) => r.transaction.effect.interest },
-  { header: 'Other', type: 'money', value: (r) => r.transaction.effect.other },
+  { header: 'Method', value: (r) => PAYMENT_METHOD_LABELS[r.transaction.method], render: (r) => <MethodName method={r.transaction.method} /> },
+  { header: 'Principal', type: 'money', value: (r) => r.transaction.effect.principal, quietZero: true },
+  { header: 'Interest', type: 'money', value: (r) => r.transaction.effect.interest, quietZero: true },
+  { header: 'Other', type: 'money', value: (r) => r.transaction.effect.other, quietZero: true },
   { header: 'Balance', type: 'money', value: (r) => r.balance.total, render: (r) => <strong>{formatINR(r.balance.total)}</strong> },
 ]
 
@@ -106,8 +106,8 @@ export default function AccountDetailPage() {
               {x.overdueDays > 0 ? <Stat label="Overdue" value={plural(x.overdueDays, 'day')} tone="danger" /> : <Stat label="Next due" value={x.nextDueDate ? formatDate(x.nextDueDate) : 'None'} />}
             </div>
 
-            <div className="grid items-start gap-6 xl:grid-cols-3">
-              <div className="min-w-0 space-y-6 xl:col-span-2">
+            <div className="grid items-start gap-6 min-[90rem]:grid-cols-3">
+              <div className="min-w-0 space-y-6 min-[90rem]:col-span-2">
                 <Card className="overflow-hidden">
                   <CardHeader title="Ledger" subtitle="Corrections are added as new entries. Nothing is removed." />
                   <DataTable caption="Account ledger" columns={LEDGER_COLUMNS} rows={rows} rowKey={(r) => r.transaction.id} empty={<EmptyState title="No entries yet" />} />
@@ -118,7 +118,7 @@ export default function AccountDetailPage() {
                   <Loaded query={schedule}>{(all) => <DataTable caption="Instalments" columns={dueColumns(false)} rows={all} rowKey={(i) => i.scheduleItemId} empty={<EmptyState title="No schedule" description="Without one, this account never shows as due or overdue." />} />}</Loaded>
                 </Card>
               </div>
-              <div className="grid min-w-0 items-start gap-6 md:grid-cols-2 xl:grid-cols-1">
+              <div className="grid min-w-0 items-start gap-6 md:grid-cols-2 min-[90rem]:grid-cols-1">
                 <Card><CardBody><OutstandingView outstanding={x.outstanding} /></CardBody></Card>
                 {open && <div className="no-print"><InterestPanel account={x} canPost={can('transactions:record')} /></div>}
                 <Card>
@@ -143,7 +143,7 @@ export default function AccountDetailPage() {
                 </Card>
                 {x.collateralBacked && (
                   <Card>
-                    <CardHeader title="Collateral" actions={<Link to="/collateral" className="text-xs font-medium text-accent underline">Register</Link>} />
+                    <CardHeader title="Collateral" actions={<Link to="/collateral" className="inline-flex min-h-8 items-center text-[0.8125rem] font-medium text-accent underline">Register</Link>} />
                     <CardBody className="space-y-4 pt-0 sm:pt-0">
                       {collateral.data?.items.map(({ collateral: c }) => (
                         <div key={c.id} className="space-y-2"><p className="flex items-start justify-between gap-2 text-sm"><span>{c.description}{c.reference && <span className="text-text-muted"> · {c.reference}</span>}</span><StatusBadge status={c.status} /></p><div className="no-print"><PhotoGallery photos={c.photos} /></div></div>

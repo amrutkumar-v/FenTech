@@ -76,7 +76,7 @@ export default function CloseAccountPage() {
               </Notice>
             )}
             {s.status === 'preview' && s.reminders.map((r) => <Notice key={r}>{r} <Link to="/collateral" className="no-print underline">Collateral register</Link></Notice>)}
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Card><CardHeader title="Given and charged" /><CardBody className="pt-0 sm:pt-0"><AmountLine label="Principal disbursed" value={s.disbursedTotal} /><AmountLine label="Interest charged" value={s.charged.interest} /><AmountLine label="Other charges" value={s.charged.other} /></CardBody></Card>
               <Card><CardHeader title="Received" /><CardBody className="pt-0 sm:pt-0"><AmountLine label="Principal" value={s.received.principal} /><AmountLine label="Interest" value={s.received.interest} /><AmountLine label="Other dues" value={s.received.other} /><AmountLine label="Total" value={s.receivedTotal} strong /></CardBody></Card>
               <Card><CardBody><OutstandingView outstanding={s.outstanding} title="Still owed" /></CardBody></Card>

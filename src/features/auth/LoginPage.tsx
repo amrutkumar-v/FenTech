@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import { errorMessage } from '@/api/errors'
 import { Button, IconButton } from '@/ui/Button'
@@ -22,20 +22,18 @@ export function PasswordInput({ id, value, onChange, autoComplete, ...rest }: { 
   )
 }
 
-function SignInForm({ fixedEmail }: { fixedEmail?: string }) {
+function SignInForm({ fixedEmail, demo = [] }: { fixedEmail?: string; demo?: { name: string; email: string; password: string }[] }) {
   const { login } = useAuth()
   const [email, setEmail] = useState(fixedEmail ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!email.trim() || !password) return setError('Enter your email and password.')
+  async function signIn(who: string, secret: string) {
     setBusy(true)
     setError(null)
     try {
-      await login(email.trim(), password)
+      await login(who, secret)
     } catch (err) {
       setError(errorMessage(err))
       setPassword('')
@@ -44,12 +42,24 @@ function SignInForm({ fixedEmail }: { fixedEmail?: string }) {
     }
   }
 
+  function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!email.trim() || !password) return setError('Enter your email and password.')
+    void signIn(email.trim(), password)
+  }
+
   return (
-    <form onSubmit={(e) => void onSubmit(e)} noValidate className="space-y-4">
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
       {error && <Notice tone="danger">{error}</Notice>}
       <Field label="Email" htmlFor="email"><Input id="email" type="email" autoComplete="username" value={email} readOnly={!!fixedEmail} onChange={(e) => setEmail(e.target.value)} /></Field>
       <Field label="Password" htmlFor="password"><PasswordInput id="password" autoComplete="current-password" value={password} onChange={setPassword} /></Field>
       <Button type="submit" className="w-full" size="lg" loading={busy}>Sign in</Button>
+      {demo.length > 0 && (
+        <div className="space-y-2 border-t border-border-base pt-4">
+          <p className="text-[0.8125rem] text-text-muted">Or open the demonstration as</p>
+          {demo.map((d) => <Button key={d.email} variant="secondary" className="w-full" disabled={busy} onClick={() => void signIn(d.email, d.password)}>{d.name}</Button>)}
+        </div>
+      )}
     </form>
   )
 }
@@ -61,17 +71,17 @@ export function LoginPage() {
   if (session && !loading) return <Navigate to={(location.state as { from?: string } | null)?.from ?? '/'} replace />
 
   return (
-    <main className="flex min-h-full items-center justify-center px-4 py-10">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
-          <div className="mb-3 flex size-12 items-center justify-center rounded-xl bg-brand text-white"><ShieldCheck className="size-6" aria-hidden /></div>
-          <h1 className="text-xl font-semibold tracking-tight">Finance Management System</h1>
+          <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand text-2xl font-semibold text-white" aria-hidden>₹</div>
+          <h1 className="text-2xl font-semibold tracking-tight">Finance Management System</h1>
           <p className="mt-1 text-sm text-text-muted">For authorised users only</p>
         </div>
-        {meta.data?.demo && <Notice className="mb-4" title="Demonstration">All records are invented. The sign-in details are in the README, under “Try the demo”.</Notice>}
+        {meta.data?.demo && <Notice className="mb-4" title="Demonstration">All customers and amounts are invented. Do not enter real names, phone numbers or photos.{meta.data.notice && ` ${meta.data.notice}`}</Notice>}
         {meta.data?.setupRequired && <Notice tone="warning" className="mb-4" title="Not set up yet">Run <code className="font-mono">npm run setup</code> on the server to create the two users.</Notice>}
         {meta.error && <Notice tone="danger" className="mb-4">The server cannot be reached. Check that it is running.</Notice>}
-        <Card><CardBody><SignInForm /></CardBody></Card>
+        <Card className="rounded-2xl"><CardBody className="sm:p-6"><SignInForm demo={meta.data?.demoLogins} /></CardBody></Card>
       </div>
     </main>
   )
