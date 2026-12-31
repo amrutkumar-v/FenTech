@@ -67,17 +67,20 @@ async function main(): Promise<void> {
     case 'setup': {
       const app = open()
       const have = new Set(app.auth.users().map((u) => u.role))
-      for (const [role, label] of [['operator', 'operator (records customers and payments every day)'], ['admin', 'administrator (backups, audit, settings)']] as [UserRole, string][]) {
-        if (have.has(role)) {
-          console.log(`The ${role} account already exists.`)
-          continue
-        }
-        console.log(`\nCreate the ${label}`)
+      const create = async (role: UserRole) => {
         const name = await ask('Name: ')
         const email = await ask('Email for sign-in: ')
         app.auth.createUser({ role, name, email, password: await newPassword() })
         console.log('Created.')
       }
+      // One person can do everything with the first sign-in. The second one can only do the daily work.
+      if (have.has('admin')) console.log('Your sign-in already exists.')
+      else {
+        console.log('\nCreate your sign-in. It can do everything.')
+        await create('admin')
+      }
+      if (have.has('operator')) console.log('The helper sign-in already exists.')
+      else if (/^y/i.test(await ask('\nWill a second person record payments with an own sign-in? (y/N): '))) await create('operator')
       app.db.close()
       return
     }

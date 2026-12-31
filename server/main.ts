@@ -35,7 +35,7 @@ server.on('error', (err) => {
 })
 server.listen(config.port, config.host, () => {
   console.log(`Finance Management System${config.demo ? ' (DEMO data)' : ''}: ${config.publicOrigin ?? `http://localhost:${config.port}`}`)
-  if (app.auth.userCount() < 2) console.log('No users yet. Run "npm run setup" in another window.')
+  if (app.auth.userCount() < 1) console.log('No users yet. Run "npm run setup" in another window.')
   if (!config.demo && !isApproved(app.db)) console.log('LOCKED: no real entries until the owner\'s approval is recorded. See docs/BUSINESS-VALIDATION.md.')
   if (!config.demo && !app.backups.status().configured) console.log('WARNING: backups are not set up. See docs/OPERATIONS.md.')
 })

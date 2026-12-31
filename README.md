@@ -1,6 +1,6 @@
 # Finance Management System
 
-Private record keeping for a small lending business: customers, one account per finance type, ledgers, collateral, collections, cashbook, receipts and reports. Two people use it: an **operator**, who records daily business, and an **administrator**, who also looks after backups, the audit trail and settings.
+Private record keeping for a small lending business: customers, one account per finance type, ledgers, collateral, collections, cashbook, receipts and reports. It is made for one person, whose sign-in (**administrator**) can do everything. A helper can get an **operator** sign-in that records daily business only. Every page can be read in English or Kannada; the translation is part of the app and uses no outside service (`src/i18n`).
 
 One Node.js process serves the app and keeps every record in one SQLite file on your own computer. Nothing is sent to an outside service.
 
@@ -49,7 +49,7 @@ On Windows, open `Install.cmd` once and then `Start.cmd`. The [owner's guide](do
 | --- | --- |
 | `npm start` | Run the real system |
 | `npm run demo` | Run with invented records |
-| `npm run setup` | Create the two users |
+| `npm run setup` | Create your sign-in, and a second one for a helper if you want it |
 | `npm run approve` / `npm run lock` | Record the owner's approval, or withdraw it |
 | `npm run password` | Set a forgotten password |
 | `npm run backup` / `verify-backup -- <file>` / `restore -- <file>` | Backup and recovery |

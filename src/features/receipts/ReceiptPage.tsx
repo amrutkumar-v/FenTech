@@ -45,11 +45,11 @@ export default function ReceiptPage() {
               <div className="text-right"><p className="text-sm font-semibold">{HEADING[x.type]}</p><p className="num text-xs text-text-muted">{x.receiptNo}</p></div>
             </div>
             {x.reversedByReceiptNo && <Notice tone="warning" title="Reversed">Cancelled by {x.reversedByReceiptNo}. This receipt is no longer valid.</Notice>}
-            {x.reversalOfReceiptNo && <Notice title={`Cancels ${x.reversalOfReceiptNo}`}>Reason: {x.reversalReason}</Notice>}
+            {x.reversalOfReceiptNo && <Notice title={`Cancels ${x.reversalOfReceiptNo}`}>Reason: <span translate="no">{x.reversalReason}</span></Notice>}
             <div><p className="text-xs text-text-muted">{TRANSACTION_TYPE_LABELS[x.type]}</p><p className="text-3xl font-semibold tracking-tight">{formatINR(x.amount)}</p></div>
             <Facts items={[
               ['Date', formatDate(x.date)], ['Customer', x.customerName], ['Phone', x.customerPhone], ['Account', x.accountLabel],
-              x.method !== 'non_cash' && ['Paid by', PAYMENT_METHOD_LABELS[x.method]], !!x.reference && ['Reference', x.reference], !!x.notes && ['Notes', x.notes], ['Recorded by', x.actorName],
+              x.method !== 'non_cash' && ['Paid by', PAYMENT_METHOD_LABELS[x.method]], !!x.reference && ['Reference', x.reference], !!x.notes && ['Notes', <span key="n" translate="no">{x.notes}</span>], ['Recorded by', x.actorName],
             ]} />
             {x.allocation.length > 0 && x.type !== 'disbursement' && (
               <div className="border-t border-border-base pt-3"><p className="mb-1 text-sm font-semibold">Split</p>{x.allocation.map((a) => <AmountLine key={a.component} label={PART[a.component]} value={a.amount} />)}</div>

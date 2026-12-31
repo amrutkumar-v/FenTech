@@ -48,7 +48,7 @@ function DueRow({ item, onFollowUp }: { item: DueItem; onFollowUp: () => void })
       <div className="min-w-0 flex-1 basis-56">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium"><Link to={`/accounts/${item.accountId}`} className="inline-flex min-h-6 items-center hover:underline">{item.customerName}</Link><StatusBadge status={item.status} /></p>
         <p className="text-xs text-text-muted">{FINANCE_TYPE_LABELS[item.financeType]} · {formatDate(item.dueDate)}{item.overdueDays > 0 && ` · ${plural(item.overdueDays, 'day')} late`} · instalment {item.instalmentNo} of {item.instalmentCount}</p>
-        {(item.followUpDone || item.followUpNote) && <p className="mt-0.5 text-xs text-text-secondary">{item.followUpDone ? 'Contacted' : 'Not contacted'}{item.followUpNote && `: ${item.followUpNote}`}</p>}
+        {(item.followUpDone || item.followUpNote) && <p className="mt-0.5 text-xs text-text-secondary">{item.followUpDone ? 'Contacted' : 'Not contacted'}{item.followUpNote && <span translate="no">: {item.followUpNote}</span>}</p>}
       </div>
       <div className="text-right"><p className="num text-sm font-semibold">{formatINR(item.balanceAmount)}</p>{item.paidAmount !== '0.00' && <p className="num text-xs text-text-muted">{formatINR(item.paidAmount)} paid</p>}</div>
       <div className="flex items-center gap-1.5 max-sm:w-full max-sm:justify-end">

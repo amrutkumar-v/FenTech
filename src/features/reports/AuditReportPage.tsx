@@ -19,7 +19,7 @@ const ACTIONS: Record<string, string> = {
 const label = (a: string) => ACTIONS[a] ?? a.replace(/[._]/g, ' ').replace(/^./, (c) => c.toUpperCase())
 const COLUMNS: Column<AuditEvent>[] = [
   { header: 'When', value: (e) => formatDateTime(e.timestamp), render: (e) => <span className="num whitespace-nowrap">{formatDateTime(e.timestamp)}</span> }, { header: 'Who', value: (e) => e.actorName }, { header: 'Action', value: (e) => label(e.action) },
-  { header: 'Details', value: (e) => e.beforeAfter, render: (e) => (e.beforeAfter ? <span className="break-words">{e.beforeAfter}</span> : null) }, { header: 'Reason', value: (e) => e.reason },
+  { header: 'Details', value: (e) => e.beforeAfter, render: (e) => (e.beforeAfter ? <span className="break-words">{e.beforeAfter}</span> : null) }, { header: 'Reason', typed: true, value: (e) => e.reason },
 ]
 const PAGE = 100
 

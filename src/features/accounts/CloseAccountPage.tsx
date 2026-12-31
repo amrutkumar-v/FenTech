@@ -68,7 +68,7 @@ export default function CloseAccountPage() {
       <Loaded query={query}>
         {(s) => (
           <div className="mx-auto max-w-3xl space-y-4">
-            {s.status === 'final' && <Notice tone="success" title={`Closed on ${formatDate(s.closedAt)} by ${s.closedBy}`}>{s.note}</Notice>}
+            {s.status === 'final' && <Notice tone="success" title={`Closed on ${formatDate(s.closedAt)} by ${s.closedBy}`}><span translate="no">{s.note}</span></Notice>}
             {s.status === 'preview' && s.blockers.length > 0 && (
               <Notice tone="warning" title="Not ready to close">
                 <ul className="list-disc pl-5">{s.blockers.map((b) => <li key={b}>{b}</li>)}</ul>

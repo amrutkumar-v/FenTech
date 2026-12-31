@@ -1,3 +1,4 @@
+import { say, useLanguage } from '@/i18n/language'
 import { useEffect, useRef, type HTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
@@ -23,12 +24,15 @@ export function CardBody({ className = '', children }: { className?: string; chi
   return <div className={`p-4 sm:p-5 ${className}`}>{children}</div>
 }
 
+const readable = (n: Node): string => (n instanceof Element && n.getAttribute('aria-hidden') === 'true' ? '' : n.nodeType === Node.TEXT_NODE ? n.nodeValue ?? '' : [...n.childNodes].map(readable).join(''))
+
 export function PageHeader({ title, subtitle, actions, back }: { title: ReactNode; subtitle?: ReactNode; actions?: ReactNode; back?: { to: string; label: string } }) {
   // The browser tab, the history and screen readers name the page by this title.
   const heading = useRef<HTMLHeadingElement>(null)
+  useLanguage()
   useEffect(() => {
-    const text = heading.current?.textContent
-    if (text) document.title = `${text} · Finance`
+    const text = [...(heading.current?.childNodes ?? [])].map(readable).join('')
+    if (text) document.title = `${text} · ${say('Finance')}`
   })
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">

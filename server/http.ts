@@ -243,7 +243,7 @@ export function createHttpServer(app: App): Server {
       const origin = req.headers.origin
       if (origin && origin !== config.publicOrigin && !(URL.canParse(origin) && new URL(origin).host === req.headers.host)) throw forbidden()
     }
-    if (path === '/meta' && method === 'GET') return send(res, 200, { demo: config.demo, locked: !config.demo && !isApproved(app.db), setupRequired: auth.userCount() < 2, ...(config.demo ? { demoLogins: Object.values(DEMO_LOGINS), ...(config.demoNotice ? { notice: config.demoNotice } : {}), ...(config.demoShared ? { shared: true } : {}) } : {}) })
+    if (path === '/meta' && method === 'GET') return send(res, 200, { demo: config.demo, locked: !config.demo && !isApproved(app.db), setupRequired: auth.userCount() < 1, ...(config.demo ? { demoLogins: Object.values(DEMO_LOGINS), ...(config.demoNotice ? { notice: config.demoNotice } : {}), ...(config.demoShared ? { shared: true } : {}) } : {}) })
     if (path === '/auth/login' && method === 'POST') {
       const b = (await readBody(req, 10_000)) as { email?: unknown; password?: unknown }
       if (typeof b.email !== 'string' || typeof b.password !== 'string' || b.password.length > 1000) throw invalid('Enter your email and password.')

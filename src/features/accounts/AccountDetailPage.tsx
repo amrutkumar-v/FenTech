@@ -131,22 +131,22 @@ export default function AccountDetailPage() {
                       x.currentTerms.interestPolicy && x.currentTerms.interestMethod === 'simple' && ['Unfinished period', PARTIAL_TEXT[x.currentTerms.interestPolicy.partialPeriod]],
                       x.currentTerms.interestPolicy && ['Rounding', ROUNDING_TEXT[x.currentTerms.interestPolicy.rounding]],
                     ]} />
-                    {x.currentTerms.agreementTerms && <p className="whitespace-pre-wrap rounded-lg bg-surface-sunken p-3 text-sm text-text-secondary">{x.currentTerms.agreementTerms}</p>}
+                    {x.currentTerms.agreementTerms && <p translate="no" className="whitespace-pre-wrap rounded-lg bg-surface-sunken p-3 text-sm text-text-secondary">{x.currentTerms.agreementTerms}</p>}
                     {(terms.data?.length ?? 0) > 1 && (
                       <details className="text-sm"><summary className="font-medium">Earlier versions</summary>
                         <ul className="mt-2 space-y-2 text-text-secondary">{terms.data!.filter((t) => t.id !== x.currentTerms.id).map((t) => <li key={t.id}>Version {t.versionNo}: {formatDate(t.effectiveFrom)} to {formatDate(t.effectiveTo)}<br />{describeRate(t)}{t.changedReason && ` · ${t.changedReason}`}</li>)}</ul>
-                        {x.currentTerms.changedReason && <p className="mt-2 text-text-muted">Current version: {x.currentTerms.changedReason}</p>}
+                        {x.currentTerms.changedReason && <p className="mt-2 text-text-muted">Current version: <span translate="no">{x.currentTerms.changedReason}</span></p>}
                       </details>
                     )}
-                    {x.notes && <p className="text-sm text-text-secondary">{x.notes}</p>}
+                    {x.notes && <p translate="no" className="text-sm text-text-secondary">{x.notes}</p>}
                   </CardBody>
                 </Card>
                 {x.collateralBacked && (
                   <Card>
-                    <CardHeader title="Collateral" actions={<Link to="/collateral" className="inline-flex min-h-8 items-center text-[0.8125rem] font-medium text-accent underline">Register</Link>} />
+                    <CardHeader title="Collateral" actions={<Link to="/collateral" className="inline-flex min-h-8 min-w-8 items-center justify-end text-[0.8125rem] font-medium text-accent underline">Register</Link>} />
                     <CardBody className="space-y-4 pt-0 sm:pt-0">
                       {collateral.data?.items.map(({ collateral: c }) => (
-                        <div key={c.id} className="space-y-2"><p className="flex items-start justify-between gap-2 text-sm"><span>{c.description}{c.reference && <span className="text-text-muted"> · {c.reference}</span>}</span><StatusBadge status={c.status} /></p><div className="no-print"><PhotoGallery photos={c.photos} /></div></div>
+                        <div key={c.id} className="space-y-2"><p className="flex items-start justify-between gap-2 text-sm"><span translate="no">{c.description}{c.reference && <span className="text-text-muted"> · {c.reference}</span>}</span><StatusBadge status={c.status} /></p><div className="no-print"><PhotoGallery photos={c.photos} /></div></div>
                       ))}
                     </CardBody>
                   </Card>

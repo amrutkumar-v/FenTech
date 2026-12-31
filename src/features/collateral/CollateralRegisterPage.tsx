@@ -20,9 +20,9 @@ import { useToast } from '@/ui/Toast'
 
 const COLUMNS: Column<CollateralRegisterEntry>[] = [
   { header: 'Customer', value: (e) => e.customerName }, { header: 'Account', value: (e) => FINANCE_TYPE_LABELS[e.financeType] },
-  { header: 'Item', value: (e) => e.collateral.description }, { header: 'Reference', value: (e) => e.collateral.reference }, { header: 'Photos', type: 'number', value: (e) => e.collateral.photos.length },
+  { header: 'Item', typed: true, value: (e) => e.collateral.description }, { header: 'Reference', value: (e) => e.collateral.reference }, { header: 'Photos', type: 'number', value: (e) => e.collateral.photos.length },
   { header: 'Recorded', type: 'date', value: (e) => e.collateral.recordedAt }, { header: 'Status', value: (e) => (e.collateral.status === 'held' ? 'Held' : 'Released') },
-  { header: 'Released', type: 'date', value: (e) => e.collateral.releasedAt }, { header: 'Release note', value: (e) => e.collateral.releaseNote },
+  { header: 'Released', type: 'date', value: (e) => e.collateral.releasedAt }, { header: 'Release note', typed: true, value: (e) => e.collateral.releaseNote },
 ]
 
 function PhotosDialog({ entry, onClose }: { entry: CollateralRegisterEntry; onClose: () => void }) {
@@ -64,7 +64,7 @@ function ReleaseDialog({ entry, onClose }: { entry: CollateralRegisterEntry; onC
   }
   return (
     <ConfirmDialog open onClose={onClose} onConfirm={() => void run()} loading={busy} disabled={!note.trim()} title="Item returned?" confirmLabel="Record release">
-      <p><strong>{entry.collateral.description}</strong> of {entry.customerName}. A release cannot be taken back.</p>
+      <p><strong translate="no">{entry.collateral.description}</strong> of {entry.customerName}. A release cannot be taken back.</p>
       <Field label="Who received it" htmlFor="release-note" required><Textarea id="release-note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
     </ConfirmDialog>
   )
@@ -86,11 +86,11 @@ export default function CollateralRegisterPage() {
               {data.items.map((e) => (
                 <Card key={e.collateral.id} className="avoid-break"><CardBody className="space-y-3">
                   <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0"><p className="text-sm font-semibold">{e.collateral.description}</p><p className="text-xs text-text-muted"><Link className="underline" to={`/accounts/${e.collateral.accountId}`}>{e.customerName}</Link> · {FINANCE_TYPE_LABELS[e.financeType]}{e.collateral.reference && ` · ${e.collateral.reference}`}</p></div>
+                    <div className="min-w-0"><p translate="no" className="text-sm font-semibold">{e.collateral.description}</p><p className="text-xs text-text-muted"><Link className="underline" to={`/accounts/${e.collateral.accountId}`}>{e.customerName}</Link> · {FINANCE_TYPE_LABELS[e.financeType]}{e.collateral.reference && ` · ${e.collateral.reference}`}</p></div>
                     <StatusBadge status={e.collateral.status} />
                   </div>
                   <PhotoGallery photos={e.collateral.photos} />
-                  <p className="text-xs text-text-muted">Recorded {formatDate(e.collateral.recordedAt)}{e.collateral.releasedAt && `. Released ${formatDate(e.collateral.releasedAt)}: ${e.collateral.releaseNote}`}</p>
+                  <p className="text-xs text-text-muted">Recorded {formatDate(e.collateral.recordedAt)}{e.collateral.releasedAt && `. Released ${formatDate(e.collateral.releasedAt)}`}{e.collateral.releasedAt && <span translate="no">: {e.collateral.releaseNote}</span>}</p>
                   {e.collateral.status === 'held' && (
                     <div className="no-print flex gap-2">
                       {can('collateral:write') && <Button size="sm" variant="secondary" onClick={() => setDialog({ kind: 'photos', entry: e })}>Add photos</Button>}

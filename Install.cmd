@@ -20,7 +20,7 @@ if not exist .env.local (
   pause >nul
 )
 echo.
-echo Step 3 of 3: the two users.
+echo Step 3 of 3: your sign-in.
 call npm run -s setup
 if errorlevel 1 goto failed
 echo.

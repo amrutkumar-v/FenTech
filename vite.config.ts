@@ -50,7 +50,8 @@ export default defineConfig({
     }),
   ],
   // Libraries change less often than the app, so an update downloads only the app part again.
-  build: { rolldownOptions: { output: { codeSplitting: { groups: [
+  // The security policy allows fonts only as files of this site, never written into the style sheet.
+  build: { assetsInlineLimit: (file) => (/\.woff2?$/.test(file) ? false : undefined), rolldownOptions: { output: { codeSplitting: { groups: [
     { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler|react-router|react-router-dom)[\\/]/ },
     { name: 'data', test: /node_modules[\\/](dexie|@tanstack)[\\/]/ },
   ] } } } },

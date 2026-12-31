@@ -9,6 +9,8 @@ import { useStaleSince } from '@/api/connection'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { SessionExpiredDialog } from '@/features/auth/LoginPage'
 import { applyTheme } from '@/features/settings/theme'
+import { say } from '@/i18n/language'
+import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { useSync } from '@/offline/sync'
 import { formatDateTime } from '@/lib/dates'
 import { ButtonLink, IconButton } from '@/ui/Button'
@@ -80,7 +82,7 @@ function UserBox({ narrow = false }: { narrow?: boolean }) {
         <p className="text-xs text-text-muted">{user?.role === 'admin' ? 'Administrator' : 'Operator'}</p>
       </div>
       <IconButton label="Sign out" onClick={() => {
-        if (waiting > 0 && !window.confirm('Some entries on this device are not on the server yet. They stay here and are sent the next time you sign in on this device. Sign out?')) return
+        if (waiting > 0 && !window.confirm(say('Some entries on this device are not on the server yet. They stay here and are sent the next time you sign in on this device. Sign out?'))) return
         logout().catch((err: unknown) => toast.error('Still signed in', err))
       }}>
         <LogOut className="size-4" aria-hidden />
@@ -186,6 +188,7 @@ export function AppLayout() {
                 <CloudUpload className="size-4" aria-hidden /> {waiting}<span className="hidden sm:inline">{status.failed + status.conflicts > 0 ? 'need attention' : 'not uploaded'}</span>
               </Link>
             )}
+            <LanguageSwitch />
             <IconButton label="Switch between light and dark" onClick={() => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}>
               <Sun className="hidden size-4 dark:block" aria-hidden /><Moon className="size-4 dark:hidden" aria-hidden />
             </IconButton>

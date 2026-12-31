@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getApi } from '@/api/provider'
@@ -109,7 +110,7 @@ export default function SettingsPage() {
       <PageHeader title="Settings" subtitle={user && `${user.name} · ${user.role === 'admin' ? 'Administrator' : 'Operator'}`} />
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
-          <Card><CardHeader title="Appearance" subtitle="For this device" /><CardBody className="pt-0 sm:pt-0"><Segmented label="Appearance" value={theme} onChange={(t) => { applyTheme(t); setTheme(t) }} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'system', label: 'Same as device' }]} /></CardBody></Card>
+          <Card><CardHeader title="Appearance and language" subtitle="For this device" /><CardBody className="space-y-4 pt-0 sm:pt-0"><LanguageSwitch large /><Segmented label="Appearance" value={theme} onChange={(t) => { applyTheme(t); setTheme(t) }} options={[{ id: 'light', label: 'Light' }, { id: 'dark', label: 'Dark' }, { id: 'system', label: 'Same as device' }]} /></CardBody></Card>
           {can('settings:users') && !meta.isPending && !shared && <Card><CardHeader title="Printed on receipts and reports" /><CardBody className="pt-0 sm:pt-0"><Loaded query={business}>{(b) => <BusinessForm initial={b} />}</Loaded></CardBody></Card>}
           <Card className="overflow-hidden"><ul className="divide-y divide-border-base text-sm">
             <li><Link to="/settings/sync" className="block px-4 py-3 hover:bg-surface-hover sm:px-5"><span className="block font-medium">Entries on this device</span><span className="text-xs text-text-muted">{status.pending + status.failed + status.conflicts === 0 ? 'Everything is on the server' : `${status.pending} waiting, ${status.failed + status.conflicts} need attention`}</span></Link></li>

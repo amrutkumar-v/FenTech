@@ -6,7 +6,7 @@ Tests: **E** `src/finance/engine.test.ts`, **L** `server/ledger.test.ts`, **H** 
 
 | Requirement | Where | Checked by |
 | --- | --- | --- |
-| SEC-001, BR-014, AC-014 sign-in, two users | `server/auth.ts`, `server/http.ts` | H, B |
+| SEC-001, BR-014, AC-014 sign-in, one or two users | `server/auth.ts`, `server/http.ts` | H, B |
 | SEC-002 roles | `src/domain/permissions.ts`, enforced in `server/http.ts` | H, A |
 | SEC-003 lost device | Settings → Signed-in devices | H |
 | SEC-004 protection | HTTPS through a proxy, encrypted backups, disk encryption. **The database file is not encrypted by the app** | S for backups |

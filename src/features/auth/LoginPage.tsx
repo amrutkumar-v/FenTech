@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { Eye, EyeOff } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import { errorMessage } from '@/api/errors'
@@ -73,13 +74,14 @@ export function LoginPage() {
   return (
     <main className="flex min-h-dvh items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
+        <div className="mb-8"><LanguageSwitch large /></div>
         <div className="mb-6 flex flex-col items-center text-center">
           <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand text-2xl font-semibold text-white" aria-hidden>₹</div>
           <h1 className="text-2xl font-semibold tracking-tight">Finance Management System</h1>
           <p className="mt-1 text-sm text-text-muted">For authorised users only</p>
         </div>
         {meta.data?.demo && <Notice className="mb-4" title="Demonstration">All customers and amounts are invented. Do not enter real names, phone numbers or photos.{meta.data.notice && ` ${meta.data.notice}`}</Notice>}
-        {meta.data?.setupRequired && <Notice tone="warning" className="mb-4" title="Not set up yet">Run <code className="font-mono">npm run setup</code> on the server to create the two users.</Notice>}
+        {meta.data?.setupRequired && <Notice tone="warning" className="mb-4" title="Not set up yet">Run <code className="font-mono">npm run setup</code> on the server to create your sign-in.</Notice>}
         {meta.error && <Notice tone="danger" className="mb-4">The server cannot be reached. Check that it is running.</Notice>}
         <Card className="rounded-2xl"><CardBody className="sm:p-6"><SignInForm demo={meta.data?.demoLogins} /></CardBody></Card>
       </div>

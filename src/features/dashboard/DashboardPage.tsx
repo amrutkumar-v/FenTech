@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Banknote, Calculator, Receipt, UserPlus } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -12,7 +13,7 @@ import type { Sheet } from '@/lib/export'
 import { FINANCE_TYPE_LABELS, formatINR, formatSignedINR, plural } from '@/lib/format'
 import { subMoney } from '@/lib/money'
 import { BigAmount } from '@/ui/Amount'
-import { ButtonLink } from '@/ui/Button'
+import { Button, ButtonLink } from '@/ui/Button'
 import { Card, CardBody, CardHeader, Notice, Stat } from '@/ui/Card'
 import { BarList, COMPONENT_SERIES, SplitBar, StackedColumns } from '@/ui/Charts'
 import { PeriodFilter, usePeriod } from '@/ui/PeriodFilter'
@@ -38,6 +39,7 @@ const ACTIONS = [
 
 export default function DashboardPage() {
   const period = usePeriod('this_month')
+  const [more, setMore] = useState(false)
   const query = useQuery({ queryKey: ['dashboard', period.range], queryFn: () => getApi().getDashboard(period.range), placeholderData: (p) => p })
   const r = query.data
   const summary: Sheet | undefined = r && {
@@ -65,6 +67,7 @@ export default function DashboardPage() {
                   <Stat label="Cash in hand, expected" to="/cashbook" value={formatINR(x.expectedCash)} sub={x.cashOpeningRecorded ? 'From the cashbook' : 'Opening cash is not set'} />
                 </div>
               </section>
+              {!x.cashOpeningRecorded && <Notice tone="warning" title="Set the opening cash"><Link className="underline" to="/cashbook">Enter the cash you have in hand</Link> so that the cashbook can be checked against a count.</Notice>}
               <nav aria-label="Frequent tasks" className="no-print grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
                 {ACTIONS.map((a) => <ButtonLink key={a.to} to={a.to} variant="secondary" className="min-h-12 justify-start! px-3! sm:justify-center!" icon={<a.icon className="size-4 shrink-0 text-accent" aria-hidden />}>{a.label}</ButtonLink>)}
               </nav>
@@ -74,35 +77,37 @@ export default function DashboardPage() {
                 <Stat label="Settled accounts" className="max-lg:hidden" to="/reports/closed" value={x.settlement.closed} sub={x.settlement.averageDaysToClose === null ? 'None closed yet' : `${plural(Math.round(x.settlement.averageDaysToClose), 'day')} open on average`} />
               </section>
 
-              <Card><CardHeader title="Planned, not received" subtitle="From saved schedules and agreed interest. These amounts are not in any balance or collection figure." />
-                <CardBody className="grid grid-cols-2 gap-x-6 gap-y-4 pt-0 sm:pt-0 lg:grid-cols-4">
-                  {([['Due today', x.projected.dueToday, ''], ['Next 7 days', x.projected.next7Days, ''], ['Next 30 days', x.projected.next30Days, ''], ['Interest not posted', x.projected.unpostedInterest, x.projected.unpostedInterestAccounts ? `on ${plural(x.projected.unpostedInterestAccounts, 'account')}` : '']] as const).map(([label, value, note]) => (
-                    <div key={label} className="border-l-2 border-dashed border-border-strong pl-3"><p className="text-[0.8125rem] text-text-muted">{label}</p><p className="mt-0.5 text-lg font-semibold tracking-tight"><BigAmount text={formatINR(value)} /></p>{note && <p className="text-xs text-text-muted">{note}</p>}</div>
-                  ))}
-                </CardBody>
-              </Card>
-
               <div className="grid items-start gap-6 lg:grid-cols-2">
                 <Card className="overflow-hidden"><CardHeader title="Overdue" actions={<ButtonLink to="/collections" size="sm" variant="ghost">Collections</ButtonLink>} />{x.overdueItems.length ? <DueList items={x.overdueItems.slice(0, 5)} late /> : <EmptyState title="Nothing is overdue" />}</Card>
                 <Card className="overflow-hidden"><CardHeader title="Coming up" subtitle="Scheduled" />{x.upcoming.length ? <DueList items={x.upcoming.slice(0, 5)} /> : <EmptyState title="Nothing is scheduled" />}</Card>
               </div>
-
-              <section aria-label="Analysis" className="space-y-4 pt-2">
-                <div><h2 className="mb-3 text-lg font-semibold tracking-tight">Analysis</h2><PeriodFilter value={period} /></div>
-                <div className="grid gap-3 sm:grid-cols-3"><Stat label="Collected" value={formatINR(x.period.collected)} sub={plural(x.period.receipts, 'payment')} /><div className="grid grid-cols-2 gap-3 sm:contents"><Stat label="Disbursed" value={formatINR(x.period.disbursed)} /><Stat label="Expenses" value={formatINR(x.period.expenses)} /></div></div>
-                <div className="grid items-start gap-6 lg:grid-cols-5">
-                  <Card className="lg:col-span-3"><CardHeader title="Collections" subtitle={`${periodLabel(period.range)}, less corrections`} actions={<ButtonLink to="/reports/collections" size="sm" variant="ghost">As a table</ButtonLink>} /><CardBody className="pt-0 sm:pt-0">{x.trend.some((p) => p.collected !== '0.00') ? <StackedColumns label="Collections in the period. The collections report has the same figures as a table." points={chartPoints(x.trend)} series={COMPONENT_SERIES} /> : <EmptyState title="No payments in this period" />}</CardBody></Card>
-                  <Card className="lg:col-span-2"><CardHeader title="Largest balances" subtitle="Share of all outstanding" /><CardBody className="pt-0 sm:pt-0">{x.topCustomers.length ? <BarList rows={x.topCustomers.slice(0, 6).map((c) => ({ key: c.customerId, label: c.customerName, value: c.outstanding, note: `${Math.round(c.share * 100)}%`, to: `/customers/${c.customerId}` }))} /> : <EmptyState title="No balances" />}</CardBody></Card>
-                </div>
-                <Card className="overflow-hidden"><CardHeader title="Finance types" subtitle={`Money moved ${periodLabel(period.range)}`} /><DataTable caption="Finance types" columns={typeColumns(x.financeTypes).filter((c) => c.header !== 'All' && c.header !== 'Other received')} rows={x.financeTypes} rowKey={(t) => t.financeType} empty={<EmptyState title="No accounts yet" />} /></Card>
-              </section>
 
               <Card className="overflow-hidden"><CardHeader title="Last recorded" actions={<ButtonLink to="/transactions" size="sm" variant="ghost">All transactions</ButtonLink>} />
                 {x.recent.length === 0 ? <EmptyState title="Nothing recorded yet" action={<ButtonLink to="/customers/new">Add the first customer</ButtonLink>} /> : (
                   <ul className="divide-y divide-border-base border-t border-border-base text-sm">{x.recent.slice(0, 6).map((t) => <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-2.5 sm:px-5"><span className="min-w-0"><EntryName t={t} /><span className="block truncate text-xs text-text-muted">{t.customerName} · {formatDate(t.date)}</span></span><span className="num shrink-0 font-medium">{formatINR(t.amount)}</span></li>)}</ul>
                 )}
               </Card>
-              {!x.cashOpeningRecorded && <Notice tone="warning" title="Set the opening cash"><Link className="underline" to="/cashbook">Enter the cash you have in hand</Link> so that the cashbook can be checked against a count.</Notice>}
+              <Button variant="secondary" className="no-print w-full" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show fewer figures' : 'Show more figures'}</Button>
+              {more && (
+                <>
+                    <Card><CardHeader title="Planned, not received" subtitle="From saved schedules and agreed interest. These amounts are not in any balance or collection figure." />
+                      <CardBody className="grid grid-cols-2 gap-x-6 gap-y-4 pt-0 sm:pt-0 lg:grid-cols-4">
+                        {([['Due today', x.projected.dueToday, ''], ['Next 7 days', x.projected.next7Days, ''], ['Next 30 days', x.projected.next30Days, ''], ['Interest not posted', x.projected.unpostedInterest, x.projected.unpostedInterestAccounts ? `on ${plural(x.projected.unpostedInterestAccounts, 'account')}` : '']] as const).map(([label, value, note]) => (
+                          <div key={label} className="border-l-2 border-dashed border-border-strong pl-3"><p className="text-[0.8125rem] text-text-muted">{label}</p><p className="mt-0.5 text-lg font-semibold tracking-tight"><BigAmount text={formatINR(value)} /></p>{note && <p className="text-xs text-text-muted">{note}</p>}</div>
+                        ))}
+                      </CardBody>
+                    </Card>
+                    <section aria-label="Analysis" className="space-y-4 pt-2">
+                      <div><h2 className="mb-3 text-lg font-semibold tracking-tight">Analysis</h2><PeriodFilter value={period} /></div>
+                      <div className="grid gap-3 sm:grid-cols-3"><Stat label="Collected" value={formatINR(x.period.collected)} sub={plural(x.period.receipts, 'payment')} /><div className="grid grid-cols-2 gap-3 sm:contents"><Stat label="Disbursed" value={formatINR(x.period.disbursed)} /><Stat label="Expenses" value={formatINR(x.period.expenses)} /></div></div>
+                      <div className="grid items-start gap-6 lg:grid-cols-5">
+                        <Card className="lg:col-span-3"><CardHeader title="Collections" subtitle={`${periodLabel(period.range)}, less corrections`} actions={<ButtonLink to="/reports/collections" size="sm" variant="ghost">As a table</ButtonLink>} /><CardBody className="pt-0 sm:pt-0">{x.trend.some((p) => p.collected !== '0.00') ? <StackedColumns label="Collections in the period. The collections report has the same figures as a table." points={chartPoints(x.trend)} series={COMPONENT_SERIES} /> : <EmptyState title="No payments in this period" />}</CardBody></Card>
+                        <Card className="lg:col-span-2"><CardHeader title="Largest balances" subtitle="Share of all outstanding" /><CardBody className="pt-0 sm:pt-0">{x.topCustomers.length ? <BarList rows={x.topCustomers.slice(0, 6).map((c) => ({ key: c.customerId, label: c.customerName, value: c.outstanding, note: `${Math.round(c.share * 100)}%`, to: `/customers/${c.customerId}` }))} /> : <EmptyState title="No balances" />}</CardBody></Card>
+                      </div>
+                      <Card className="overflow-hidden"><CardHeader title="Finance types" subtitle={`Money moved ${periodLabel(period.range)}`} /><DataTable caption="Finance types" columns={typeColumns(x.financeTypes).filter((c) => c.header !== 'All' && c.header !== 'Other received')} rows={x.financeTypes} rowKey={(t) => t.financeType} empty={<EmptyState title="No accounts yet" />} /></Card>
+                    </section>
+                </>
+              )}
             </div>
           )
         }}

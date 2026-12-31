@@ -121,13 +121,13 @@ const STATEMENT_ENTRIES: Column<Transaction>[] = [
   { header: 'Amount', type: 'money', value: (t) => t.amount },
 ]
 const statementAccounts = (c: CustomerDetail): Column<AccountSummary>[] => [
-  { header: 'Account', value: (a) => FINANCE_TYPE_LABELS[a.financeType], render: (a) => <Link className="font-medium hover:underline" to={`/accounts/${a.id}`}>{FINANCE_TYPE_LABELS[a.financeType]}</Link>, total: 'Total' },
+  { header: 'Account', value: (a) => FINANCE_TYPE_LABELS[a.financeType], render: (a) => <Link className="inline-flex min-h-6 min-w-8 items-center font-medium hover:underline" to={`/accounts/${a.id}`}>{FINANCE_TYPE_LABELS[a.financeType]}</Link>, total: 'Total' },
   { header: 'Opened', type: 'date', value: (a) => a.startDate }, { header: 'Terms', value: (a) => `${describeRate(a.currentTerms)}; ${FREQUENCY_TEXT[a.currentTerms.repaymentFrequency].toLowerCase()}` },
   { header: 'Status', value: (a) => ACCOUNT_STATUS_LABELS[a.status] }, { header: 'Disbursed', type: 'money', value: (a) => a.disbursedTotal, total: sum(c.accounts.map((a) => a.disbursedTotal)) },
   { header: 'Received', type: 'money', value: (a) => a.receivedTotal, total: sum(c.accounts.map((a) => a.receivedTotal)) }, { header: 'Outstanding', type: 'money', value: (a) => a.outstanding.total, total: c.totalOutstanding.total },
 ]
 const ITEMS: Column<Collateral>[] = [
-  { header: 'Item', value: (c) => c.description }, { header: 'Reference', value: (c) => c.reference }, { header: 'Recorded', type: 'date', value: (c) => c.recordedAt }, { header: 'Status', value: (c) => (c.status === 'held' ? 'Held' : `Released ${formatDate(c.releasedAt)}`) },
+  { header: 'Item', typed: true, value: (c) => c.description }, { header: 'Reference', value: (c) => c.reference }, { header: 'Recorded', type: 'date', value: (c) => c.recordedAt }, { header: 'Status', value: (c) => (c.status === 'held' ? 'Held' : `Released ${formatDate(c.releasedAt)}`) },
 ]
 
 export function CustomerStatementPage() {

@@ -12,7 +12,7 @@ The system runs on one Windows computer in your office. It keeps the records on 
 4. Open **Install.cmd** in that folder. If Windows shows a warning, choose *More info*, then *Run anyway*, but only if you got the folder from the person who prepared it for you.
 5. A text window opens for the backup settings. Fill in two folders, best on two different disks (one a USB disk), and a passphrase of at least 12 characters. Save and close it.
 6. **Write the passphrase on paper and keep it away from the computer.** Without it nobody can open a backup.
-7. Create the two users: the *operator* for daily work and the *administrator* for backups and settings. Passwords are not shown while you type.
+7. Create your sign-in. It can do everything, so one person needs only this one. If a second person will record payments, answer `y` and create a sign-in for them too; it can only do the daily work. Passwords are not shown while you type.
 
 ## Start and stop
 
@@ -24,13 +24,17 @@ The system runs on one Windows computer in your office. It keeps the records on 
 
 In the program folder, type `cmd` in the address bar, press Enter, then type `npm run demo`. This opens a practice version with invented customers, kept apart from your records. The sign-in details are in the [README](../README.md). Close the real system first.
 
+## Kannada or English
+
+Press **ಕನ್ನಡ** at the top of any page, or on the sign-in page. The whole app changes at once and stays that way on this device; **English** changes it back. Names, notes and other texts you type stay as you typed them. Printed receipts and reports follow the chosen language; Excel and CSV files are always in English.
+
 ## Before real work
 
 1. Print [the checklist](BUSINESS-VALIDATION.md) and go through it with the person who prepared the system. Compare the examples with loans you have already settled on paper.
 2. Give section C to a lawyer or chartered accountant.
 3. If an answer differs from what the system does, stop. The system has to be changed and tested first.
 4. When everything is signed: in the program folder type `cmd` in the address bar, press Enter, then type `npm run approve`. It asks who approved, when, and where the signed paper is kept. This is recorded permanently.
-5. Sign in as administrator: enter the business name, make a backup and test it (Settings, *Backup and data check*).
+5. Sign in: enter the business name, make a backup and test it (Settings, *Backup and data check*).
 
 `npm run lock` locks the system again at any time.
 
@@ -40,7 +44,7 @@ In the program folder, type `cmd` in the address bar, press Enter, then type `np
 | --- | --- |
 | Each payment | Record it at once and give the receipt |
 | Evening | Cashbook, *Count cash* |
-| Weekly | Administrator: *Backup and data check*. The last backup is recent and the data check passes |
+| Weekly | *Settings*, *Backup and data check*. The last backup is recent and the data check passes |
 | Monthly | Test the newest backup and keep a copy outside the building |
 
 ## Who may do what

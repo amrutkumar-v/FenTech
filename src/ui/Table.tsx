@@ -11,6 +11,8 @@ export interface Column<T> {
   /** Richer display; exports always use `value`. */
   render?: (row: T) => ReactNode
   total?: CellValue
+  /** Typed by a person: never translated. */
+  typed?: boolean
   /** Its value is shown inside another column on screen, but exported on its own. */
   exportOnly?: boolean
   /** ₹0.00 only says that nothing happened: shown in grey, and left out on a phone. */
@@ -59,7 +61,8 @@ export function DataTable<T>({ columns: all, rows, rowKey, caption, empty }: {
           {rows.map((row) => (
             <tr role="row" key={rowKey(row)} className="border-b border-border-base transition-colors last:border-0 hover:bg-surface-sunken">
               {columns.map((c, i) => {
-                const content = c.render ? c.render(row) : show(c.value(row), c.type)
+                const plain = c.render ? c.render(row) : show(c.value(row), c.type)
+                const content = c.typed && plain !== null ? <span translate="no">{plain}</span> : plain
                 const nil = c.quietZero && isZero(c.value(row))
                 return <td key={i} role="cell" data-label={c.header} data-empty={content === null || undefined} data-nil={nil || undefined} data-head={(i === 0 && c.type !== 'date') || undefined} className={`px-2.5 max-lg:px-1.5 py-3 first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5 align-top ${nil ? 'text-text-muted' : 'text-text-primary'} ${align(c.type)}`}>{content}</td>
               })}

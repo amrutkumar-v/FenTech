@@ -115,7 +115,7 @@ export function expenseColumns(onReverse?: (e: Expense) => void): Column<Expense
     { header: 'Date', type: 'date', value: (e) => e.date },
     { header: 'Category', value: (e) => `${cap(e.category)}${e.reversalOfId ? ' (correction)' : e.reversedById ? ' (reversed)' : ''}`, render: (e) => <span className="inline-flex flex-wrap items-center gap-1.5">{cap(e.category)}{e.reversedById && <Badge tone="warning">Reversed</Badge>}{e.reversalOfId && <Badge>Correction</Badge>}</span> },
     { header: 'Method', value: (e) => PAYMENT_METHOD_LABELS[e.method] },
-    { header: 'Notes', value: (e) => e.reversalReason ?? e.notes, render: (e) => (e.notes || e.reversalReason || e.attachment ? <span>{e.reversalReason ?? e.notes} {e.attachment && <a className="no-print text-accent underline" href={e.attachment.url} target="_blank" rel="noreferrer">Bill</a>}</span> : null) },
+    { header: 'Notes', value: (e) => e.reversalReason ?? e.notes, render: (e) => (e.notes || e.reversalReason || e.attachment ? <span><span translate="no">{e.reversalReason ?? e.notes}</span> {e.attachment && <a className="no-print text-accent underline" href={e.attachment.url} target="_blank" rel="noreferrer">Bill</a>}</span> : null) },
     { header: 'Amount', type: 'money', value: (e) => (e.reversalOfId ? `-${e.amount}` : e.amount) },
   ]
   if (onReverse) cols.push({ header: '', value: () => null, render: (e) => (e.reversalOfId || e.reversedById ? null : <Button size="sm" variant="ghost" className="no-print" onClick={() => onReverse(e)}>Reverse</Button>) })
@@ -165,7 +165,7 @@ export default function CashbookPage() {
               <Stat label="Opening" value={formatINR(c.openingCash)} />
               <Stat label="Expected closing" value={formatINR(c.expectedClosingCash)} />
               <Stat label="Counted" value={c.actualCountedCash === null ? 'Not counted' : formatINR(c.actualCountedCash)} />
-              <Stat label="Difference" value={c.difference === null ? '—' : c.difference === '0.00' ? 'None' : formatINR(c.difference)} tone={c.difference === null ? 'default' : c.difference === '0.00' ? 'positive' : 'danger'} sub={c.note} />
+              <Stat label="Difference" value={c.difference === null ? '—' : c.difference === '0.00' ? 'None' : formatINR(c.difference)} tone={c.difference === null ? 'default' : c.difference === '0.00' ? 'positive' : 'danger'} sub={c.note && <span translate="no">{c.note}</span>} />
             </div>
             <div className="grid items-start gap-6 lg:grid-cols-2">
               <Card><CardHeader title="Cash of the day" subtitle="Notes and coins only. UPI and bank payments are not included." />
