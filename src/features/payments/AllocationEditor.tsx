@@ -5,8 +5,9 @@ import { MoneyInput } from '@/ui/Input'
 import { toAllocationLines, type Allocation } from './allocation'
 
 const LABEL: Record<AllocationComponent, string> = { principal: 'Principal', interest: 'Interest', other: 'Other dues' }
+const OPTIONAL = 'Other dues (optional)'
 
-/** The operator decides the split. No order is assumed or suggested (PAY-005, BR-005). */
+/** The operator decides the split. For a payment it starts filled in (rule 15) and every part can be changed. */
 export function AllocationEditor({ amount, value, onChange, outstanding, parts, error, title }: {
   amount: string | null; value: Allocation; onChange: (v: Allocation) => void; outstanding?: OutstandingBreakdown
   parts: readonly AllocationComponent[]; error?: string; title: string
@@ -17,10 +18,10 @@ export function AllocationEditor({ amount, value, onChange, outstanding, parts, 
   return (
     <fieldset className="min-w-0 rounded-xl border border-border-base bg-surface-sunken p-4">
       <legend className="px-1 text-sm font-medium">{title}<span className="ml-0.5 text-error" aria-hidden>*</span></legend>
-      <div className={`grid gap-3 ${parts.length === 3 ? 'sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
+      <div className={`grid gap-3 ${parts.length === 3 ? 'grid-cols-2 sm:grid-cols-3' : 'sm:grid-cols-2'}`}>
         {parts.map((c) => (
-          <div key={c}>
-            <label htmlFor={`part-${c}`} className="mb-1 block text-sm text-text-secondary">{LABEL[c]}</label>
+          <div key={c} className={parts.length === 3 && c === 'other' ? 'max-sm:col-span-2' : 'min-w-0'}>
+            <label htmlFor={`part-${c}`} className="mb-1 block text-sm text-text-secondary">{parts.length === 3 && c === 'other' ? OPTIONAL : LABEL[c]}</label>
             <MoneyInput id={`part-${c}`} value={value[c]} onChange={(v) => onChange({ ...value, [c]: v })} placeholder="0.00" />
             {outstanding && <p className="mt-1 text-xs text-text-muted">Owed: <span className="num">{formatINR(outstanding[c])}</span></p>}
             {left !== null && d(left).gt(0) && (

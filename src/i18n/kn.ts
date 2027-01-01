@@ -5,6 +5,13 @@
  */
 export const KANNADA = `
 Collection = ವಸೂಲಿ
+Paid on another day = ಬೇರೆ ದಿನ ಕೊಟ್ಟಿದ್ದರೆ
+Other dues (optional) = ಇತರೆ ಬಾಕಿ (ಬೇಕಿದ್ದರೆ)
+Message = ಸಂದೇಶ
+Write anything, such as who brought the money. = ಏನು ಬೇಕಾದರೂ ಬರೆಯಿರಿ, ಉದಾ: ಹಣ ಯಾರು ತಂದರು.
+Only {m} of principal is left. = ಅಸಲು {1} ಮಾತ್ರ ಬಾಕಿ ಇದೆ.
+Only {m} of interest is left. = ಬಡ್ಡಿ {1} ಮಾತ್ರ ಬಾಕಿ ಇದೆ.
+Done = ಮುಗಿಯಿತು
 Payments so far = ಇಲ್ಲಿಯವರೆಗಿನ ಪಾವತಿಗಳು
 Show all payments = ಎಲ್ಲಾ ಪಾವತಿ ತೋರಿಸಿ
 Show all details = ಪೂರ್ತಿ ವಿವರ ತೋರಿಸಿ
@@ -43,9 +50,7 @@ All due till today = ಇಂದಿನವರೆಗಿನ ಬಾಕಿ
 Everything left = ಪೂರ್ತಿ ಬಾಕಿ
 Left to pay after this = ಇದರ ನಂತರ ಬಾಕಿ
 {m} principal = ಅಸಲು {1}
-Paid on another day, or split it differently = ಬೇರೆ ದಿನ ಕೊಟ್ಟಿದ್ದರೆ ಅಥವಾ ಬೇರೆ ರೀತಿ ಹಂಚಬೇಕಿದ್ದರೆ
 Enter the amount received. = ಬಂದ ಹಣವನ್ನು ನಮೂದಿಸಿ.
-Only {m} is left to pay. = {1} ಮಾತ್ರ ಬಾಕಿ ಇದೆ.
 Payment saved = ಪಾವತಿ ಉಳಿಸಲಾಗಿದೆ
 Left to pay: {m} = ಇನ್ನೂ ಬಾಕಿ: {1}
 Did this person pay twice today? = ಇವರು ಇಂದು ಎರಡು ಸಲ ಹಣ ಕೊಟ್ಟರೇ?

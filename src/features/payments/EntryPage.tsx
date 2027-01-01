@@ -20,7 +20,7 @@ import { Field, Input, MoneyInput, Segmented, Textarea } from '@/ui/Input'
 import { ConfirmDialog } from '@/ui/Modal'
 import { ErrorState, LoadingState } from '@/ui/States'
 import { AllocationEditor } from './AllocationEditor'
-import { allocationProblem, COMPONENTS, EMPTY_ALLOCATION, toAllocationLines } from './allocation'
+import { allocationProblem, COMPONENTS, EMPTY_ALLOCATION, toAllocationLines, usePaymentSplit, type Owed } from './allocation'
 
 type Kind = 'receipt' | 'disbursement' | 'adjustment'
 
@@ -31,9 +31,10 @@ const TEXT = {
 } as const
 
 const METHODS = (['cash', 'upi', 'bank_transfer', 'other'] as const).map((id) => ({ id, label: PAYMENT_METHOD_LABELS[id] }))
+const RECEIVED = METHODS.filter((m) => m.id !== 'bank_transfer')
 const isOpen = (a: AccountSummary) => a.status !== 'closed' && a.status !== 'cancelled'
 
-function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountSummary; onAnother: () => void }) {
+function EntryForm({ kind, account, owed, onAnother }: { kind: Kind; account: AccountSummary; owed: Owed; onAnother: () => void }) {
   const t = TEXT[kind]
   // One ID per form: a second tap or a retry after a lost answer is the same entry.
   const [id] = useState(() => newId('txn'))
@@ -42,20 +43,23 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
   const [method, setMethod] = useState<(typeof METHODS)[number]['id']>('cash')
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
-  const [allocation, setAllocation] = useState(EMPTY_ALLOCATION)
+  const [charge, setCharge] = useState(EMPTY_ALLOCATION)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [failure, setFailure] = useState<string | null>(null)
   const [duplicate, setDuplicate] = useState<string | null>(null)
   const [saved, setSaved] = useState<Transaction | 'waiting' | null>(null)
   const action = useOfflineAction('create_transaction')
   const value = readAmount(amount)
+  const payment = usePaymentSplit(value, owed)
+  const [allocation, setAllocation] = kind === 'receipt' ? [payment.split, payment.change] : [charge, setCharge]
+  const message = kind === 'receipt' && method === 'other'
 
   async function save(confirmDuplicate: boolean) {
     setFailure(null)
     try {
       const input = {
         id, customerId: account.customerId, accountId: account.id, type: kind, amount: value!, date,
-        method: kind === 'adjustment' ? 'non_cash' as const : method, reference: reference.trim() || undefined, notes: notes.trim() || undefined,
+        method: kind === 'adjustment' ? 'non_cash' as const : method, reference: message ? undefined : reference.trim() || undefined, notes: notes.trim() || undefined,
         allocation: kind === 'disbursement' ? undefined : toAllocationLines(allocation), confirmDuplicate: confirmDuplicate || undefined,
       }
       const res = await action.run(input, `${t.noun} of ${formatINR(value)} · ${account.customerName} · ${FINANCE_TYPE_LABELS[account.financeType]}`)
@@ -113,7 +117,7 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <Field label={t.amount} htmlFor="amount" required error={errors.amount}
                 hint={kind === 'disbursement' ? 'All of it becomes principal.' : kind === 'adjustment' ? 'No money moves. The balance goes up.' : 'Part payments are fine.'}>
-                <MoneyInput id="amount" value={amount} onChange={setAmount} placeholder="0.00" className="text-xl! font-semibold" />
+                <MoneyInput id="amount" value={amount} onChange={(v) => { setAmount(v); payment.refill() }} placeholder="0.00" className="text-xl! font-semibold" />
               </Field>
               <Field label="Date" htmlFor="date" required error={errors.date}><Input id="date" type="date" max={todayISO()} min={account.startDate} value={date} onChange={(e) => setDate(e.target.value)} /></Field>
             </div>
@@ -126,15 +130,15 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
             {errors.allocation && <p role="alert" className="text-sm font-medium text-error">{errors.allocation}</p>}
             {kind !== 'adjustment' && (
               <div className="grid items-start gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5"><p className="text-sm font-medium">Paid by</p><Segmented label="Paid by" value={method} options={METHODS} onChange={setMethod} /></div>
-                {method !== 'cash' && (
+                <div className="space-y-1.5"><p className="text-sm font-medium">Paid by</p><Segmented label="Paid by" value={method} options={kind === 'receipt' ? RECEIVED : METHODS} onChange={setMethod} /></div>
+                {method !== 'cash' && !message && (
                   <Field label="Reference" htmlFor="reference" required={DIGITAL_METHODS.includes(method as PaymentMethod)} error={errors.reference} hint="UPI or bank reference number">
                     <Input id="reference" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={120} />
                   </Field>
                 )}
               </div>
             )}
-            <Field label={kind === 'adjustment' ? 'Reason' : 'Notes'} htmlFor="notes" required={kind === 'adjustment'} error={errors.notes} hint={kind === 'adjustment' ? 'Shown on the receipt and in the ledger' : 'Optional'}>
+            <Field label={kind === 'adjustment' ? 'Reason' : message ? 'Message' : 'Notes'} htmlFor="notes" required={kind === 'adjustment'} error={errors.notes} hint={kind === 'adjustment' ? 'Shown on the receipt and in the ledger' : message ? 'Optional. Write anything, such as who brought the money.' : 'Optional'}>
               <Textarea id="notes" rows={2} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} />
             </Field>
             {failure && <Notice tone="danger" title="Not saved">{failure}</Notice>}
@@ -173,6 +177,8 @@ export default function EntryPage({ kind }: { kind: Kind }) {
 
   const account = useQuery({ queryKey: ['account', accountId], queryFn: () => getApi().getAccount(accountId!), enabled: !!accountId })
   const customer = useQuery({ queryKey: ['customer', customerId], queryFn: () => getApi().getCustomer(customerId!), enabled: !!customerId && !accountId })
+  const collect = useQuery({ queryKey: ['collect'], queryFn: () => getApi().getCollectionList(), enabled: kind === 'receipt' })
+  const open = collect.data?.rows.find((r) => r.accountId === accountId)?.open
   const choices = customer.data?.accounts.filter(isOpen) ?? []
 
   return (
@@ -192,7 +198,7 @@ export default function EntryPage({ kind }: { kind: Kind }) {
               <OutstandingView outstanding={account.data.outstanding} />
               {account.data.unpostedInterest && account.data.unpostedInterest !== '0.00' && kind === 'receipt' && <UnpostedInterest account={account.data} />}
             </CardBody></Card>
-            <EntryForm key={round} kind={kind} account={account.data} onAnother={() => { setRound(round + 1); setParams({}) }} />
+            <EntryForm key={round} kind={kind} account={account.data} owed={open?.length ? open : [account.data.outstanding]} onAnother={() => { setRound(round + 1); setParams({}) }} />
           </div>
         )
       ) : customerId ? (

@@ -32,6 +32,8 @@ In the program folder, type `cmd` in the address bar, press Enter, then type `np
 2. **Give money**: write the amount, choose gold, papers or free hand, weekly or monthly, how many times, and the interest. The box shows how much to collect each time and how much comes back in all. Gold and papers need a short description and a photo.
 3. **Collect money**: the list shows who has to pay today and who is late. Press *Collect money*, check the amount, press *Save payment*. The list, the account and the dashboard change at once.
 
+The amount is divided into principal and interest for you. You can change both, and *Other dues* can stay empty. Under *Paid by* choose Cash, UPI or Other; with Other you can write any message, and it is printed on the receipt.
+
 If someone pays less or more than the instalment, write the amount you really received. The rest stays on the list.
 
 ## Kannada or English

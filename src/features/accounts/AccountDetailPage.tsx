@@ -75,7 +75,7 @@ function PaymentsSoFar({ rows }: { rows: LedgerRow[] }) {
     <Card className="no-print overflow-hidden">
       <CardHeader title="Payments so far" />
       <ul className="divide-y divide-border-base border-t border-border-base">
-        {(all ? paid : paid.slice(0, 5)).map((t) => <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"><span className="min-w-0"><span className="font-medium">{formatDate(t.date)}</span><span className="block text-sm"><EntryName t={t} /></span></span><span className={`num shrink-0 text-lg font-semibold ${t.reversedById ? 'text-text-muted line-through' : ''}`}>{formatINR(t.amount)}</span></li>)}
+        {(all ? paid : paid.slice(0, 5)).map((t) => <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"><span className="min-w-0"><span className="font-medium">{formatDate(t.date)}</span><span className="block text-sm"><EntryName t={t} /></span>{t.notes && <span translate="no" className="block break-words text-sm text-text-secondary">{t.notes}</span>}</span><span className={`num shrink-0 text-lg font-semibold ${t.reversedById ? 'text-text-muted line-through' : ''}`}>{formatINR(t.amount)}</span></li>)}
       </ul>
       {paid.length > 5 && !all && <div className="border-t border-border-base p-2"><Button variant="ghost" className="w-full" onClick={() => setAll(true)}>Show all payments</Button></div>}
     </Card>
