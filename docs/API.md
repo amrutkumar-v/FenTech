@@ -27,6 +27,7 @@ Without sign-in: `GET /meta`, `POST /auth/login`, `GET /auth/session`. Signed in
 | GET | `/accounts/:id` | `accounts:read` |
 | GET | `/accounts/:id/terms` | `accounts:read` |
 | POST | `/accounts/:id/terms` | `terms:write` |
+| POST | `/loans` | `accounts:write` |
 | GET | `/accounts/:id/ledger` | `transactions:read` |
 | GET | `/accounts/:id/interest` | `accounts:read` |
 | POST | `/accounts/:id/interest` | `transactions:record` |
@@ -43,6 +44,7 @@ Without sign-in: `GET /meta`, `POST /auth/login`, `GET /auth/session`. Signed in
 | POST | `/transactions/:id/reverse` | `transactions:reverse` |
 | GET | `/receipts/:id` | `receipts:print` |
 | GET | `/schedules/due` | `transactions:read` |
+| GET | `/collect` | `transactions:read` |
 | POST | `/schedules/:id/follow-up` | `collections:manage` |
 | POST | `/cashbook/opening` | `cashbook:write` |
 | GET | `/cashbook/:date` | `cashbook:read` |

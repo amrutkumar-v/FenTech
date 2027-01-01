@@ -104,6 +104,8 @@ on('PATCH', '/customers/:id', 'customers:write', ({ app, user, body, p }) => app
 
 on('GET', '/accounts', 'accounts:read', ({ app, q }) => app.reports.accounts({ customerId: opt(q, 'customerId'), status: opt(q, 'status'), financeType: opt(q, 'financeType'), ...page(q) }))
 on('POST', '/accounts', 'accounts:write', ({ app, user, body }) => app.commands.createAccount(user, body))
+on('POST', '/loans', 'accounts:write', ({ app, user, body }) => app.commands.giveLoan(user, body))
+on('GET', '/collect', 'transactions:read', ({ app }) => app.reports.collect())
 on('GET', '/accounts/:id', 'accounts:read', ({ app, p }) => app.books.account(p[0]!))
 on('GET', '/accounts/:id/terms', 'accounts:read', ({ app, p }) => { app.books.accountRow(p[0]!); return app.books.terms(p[0]!).reverse() })
 on('POST', '/accounts/:id/terms', 'terms:write', ({ app, user, body, p }) => app.commands.updateTerms(user, p[0]!, body))

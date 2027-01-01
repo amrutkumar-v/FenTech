@@ -308,6 +308,9 @@ const MIGRATIONS: string[] = [
   `
   CREATE TABLE seals (table_name TEXT PRIMARY KEY, rows INTEGER NOT NULL, hash TEXT NOT NULL) STRICT;
   `,
+  `
+  ALTER TABLE customers ADD COLUMN father_name TEXT;
+  `,
 ]
 const SEALS_SINCE = 3
 

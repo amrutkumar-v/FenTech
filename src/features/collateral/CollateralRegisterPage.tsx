@@ -77,7 +77,7 @@ export default function CollateralRegisterPage() {
   const [dialog, setDialog] = useState<{ kind: 'photos' | 'release'; entry: CollateralRegisterEntry } | null>(null)
   const query = useQuery({ queryKey: ['collateral', status, page], queryFn: () => getApi().listCollateral({ status: status === 'all' ? undefined : status, page, pageSize: 50 }) })
   return (
-    <ReportPage title="Collateral" about={query.data && plural(query.data.total, 'item')} back={{ to: '/', label: 'Dashboard' }} sheets={query.data && [toSheet('Collateral', COLUMNS, query.data.items)]}
+    <ReportPage title="Collateral" about={query.data && plural(query.data.total, 'item')} back={{ to: '/dashboard', label: 'Dashboard' }} sheets={query.data && [toSheet('Collateral', COLUMNS, query.data.items)]}
       filters={<Segmented className="no-print mb-4" label="Status" value={status} onChange={(s) => { setStatus(s); setPage(1) }} options={[{ id: 'held', label: 'Held' }, { id: 'released', label: 'Released' }, { id: 'all', label: 'All' }]} />}>
       <Loaded query={query}>
         {(data) => data.items.length === 0 ? <Card><EmptyState title="No items" description="Collateral is recorded when its account is opened." /></Card> : (

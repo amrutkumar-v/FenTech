@@ -1,4 +1,4 @@
-import type { ApiClient } from '../contracts'
+import type { ApiClient, CreateAccountInput } from '../contracts'
 import type { Session } from '@/domain/types'
 import { ApiError } from '../errors'
 import { markStale, setReachable } from '../connection'
@@ -32,6 +32,9 @@ async function encodePhoto(file: File): Promise<EncodedPhoto> {
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   return { name: fileName, data: btoa(text) }
 }
+
+const encodeCollateral = async (c: CreateAccountInput['collateral']) =>
+  c ? { id: c.id, description: c.description, reference: c.reference, photos: await Promise.all(c.photoFiles.map(encodePhoto)) } : null
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response
@@ -141,12 +144,8 @@ export const httpClient: ApiClient = {
 
   listAccounts: (q) => get(`/accounts${qs(q)}`),
   getAccount: (id) => saved(`/accounts/${e(id)}`),
-  createAccount: async ({ collateral, ...rest }) => post('/accounts', {
-    ...rest,
-    collateral: collateral
-      ? { id: collateral.id, description: collateral.description, reference: collateral.reference, photos: await Promise.all(collateral.photoFiles.map(encodePhoto)) }
-      : null,
-  }),
+  createAccount: async ({ collateral, ...rest }) => post('/accounts', { ...rest, collateral: await encodeCollateral(collateral) }),
+  giveLoan: async ({ collateral, ...rest }) => post('/loans', { ...rest, collateral: await encodeCollateral(collateral) }),
   updateTerms: (id, input) => post(`/accounts/${e(id)}/terms`, input),
   listTermsHistory: (id) => get(`/accounts/${e(id)}/terms`),
   closeAccount: (id, input) => post(`/accounts/${e(id)}/close`, input),
@@ -167,6 +166,7 @@ export const httpClient: ApiClient = {
   reverseTransaction: (id, input) => post(`/transactions/${e(id)}/reverse`, input),
   getReceipt: (id) => get(`/receipts/${e(id)}`),
 
+  getCollectionList: () => saved('/collect'),
   listDueItems: (q) => saved(`/schedules/due${qs(q)}`),
   setFollowUp: (id, input) => post(`/schedules/${e(id)}/follow-up`, input),
 

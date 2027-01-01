@@ -89,7 +89,7 @@ export function insights(books: Books, reports: Reports): InsightsReport {
     add({
       id: 'next7', kind: 'upcoming', title: `${plural(next.length, 'instalment')} due in the next 7 days`,
       detail: `${rupees(next.reduce((s, d) => s + toPaise(d.balanceAmount), 0))} is scheduled. This is a plan, not money received. First: ${next[0]!.customerName}, ${day(next[0]!.dueDate)}.`,
-      rule: 'Unpaid instalments from the current schedules.', link: '/collections',
+      rule: 'Unpaid instalments from the current schedules.', link: '/',
     })
   }
   const silent = due.filter((d) => d.overdueDays > 0 && !d.followUpDone)
@@ -98,7 +98,7 @@ export function insights(books: Books, reports: Reports): InsightsReport {
     add({
       id: 'overdue', kind: 'action', title: `${plural(silent.length, 'overdue instalment')} without a follow-up`,
       detail: `${rupees(silent.reduce((s, d) => s + toPaise(d.balanceAmount), 0))} in total. Longest: ${worst.customerName}, ${plural(worst.overdueDays, 'day')}.`,
-      rule: 'Due date passed, not fully paid, follow-up not marked.', link: '/collections',
+      rule: 'Due date passed, not fully paid, follow-up not marked.', link: '/',
     })
   }
   const interest = accounts.filter((a) => a.unpostedInterest && a.unpostedInterest !== '0.00')

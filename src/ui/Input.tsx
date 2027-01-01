@@ -1,5 +1,5 @@
 import {
-  cloneElement, forwardRef, isValidElement, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
+  cloneElement, forwardRef, isValidElement, useId, type InputHTMLAttributes, type ReactElement, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes,
 } from 'react'
 
 /** Label, hint and error for one control; connects them for screen readers. */
@@ -49,6 +49,29 @@ export function Check({ checked, onChange, children, disabled }: { checked: bool
       <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-brand" />
       <span>{children}</span>
     </label>
+  )
+}
+
+/** Like Segmented, as large buttons that fill the width: for the main questions of a form. */
+export function Choices<T extends string>({ label, value, options, onChange, error }: {
+  label: string; value: T | ''; options: readonly { id: T; label: string; icon?: ReactNode }[]; onChange: (v: T) => void; error?: string
+}) {
+  const id = useId()
+  return (
+    <div role="group" aria-labelledby={id} aria-describedby={error ? `${id}-error` : undefined}>
+      <p id={id} className="mb-2 text-sm font-medium">{label}</p>
+      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+        {options.map((o) => (
+          <button
+            key={o.id} type="button" aria-pressed={value === o.id} onClick={() => onChange(o.id)}
+            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl border-2 px-2 py-2 text-center text-sm font-medium leading-tight transition-colors ${value === o.id ? 'border-accent bg-accent-soft text-accent' : 'border-border-base text-text-secondary hover:bg-surface-hover'}`}
+          >
+            {o.icon}{o.label}
+          </button>
+        ))}
+      </div>
+      {error && <p id={`${id}-error`} className="mt-1.5 text-xs font-medium text-error" role="alert">{error}</p>}
+    </div>
   )
 }
 

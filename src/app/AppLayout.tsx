@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BookOpen, CalendarClock, CloudUpload, FileBarChart, Gem, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, Plus, Search, Settings, Sun, Users, Wallet, WifiOff, X,
+  BookOpen, CloudUpload, FileBarChart, Gem, HandCoins, LayoutDashboard, Lightbulb, LogOut, Menu, Moon, Plus, Search, Settings, Sun, Users, Wallet, WifiOff, X,
 } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import { useStaleSince } from '@/api/connection'
@@ -13,25 +13,26 @@ import { say } from '@/i18n/language'
 import { LanguageSwitch } from '@/i18n/LanguageSwitch'
 import { useSync } from '@/offline/sync'
 import { formatDateTime } from '@/lib/dates'
-import { ButtonLink, IconButton } from '@/ui/Button'
+import { IconButton } from '@/ui/Button'
 import { Input } from '@/ui/Input'
 import { LoadingState } from '@/ui/States'
 import { useToast } from '@/ui/Toast'
 
-const NAV = [
-  { title: 'Daily work', items: [
-    { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+/** Two sides: the daily round, and everything to look at afterwards. The menu shows one at a time. */
+const SIDES = [
+  { to: '/', label: 'Collection', icon: HandCoins, items: [
+    { to: '/', label: 'Collect money', icon: HandCoins },
     { to: '/customers', label: 'Customers', icon: Users },
-    { to: '/collections', label: 'Collections', icon: CalendarClock },
-    { to: '/cashbook', label: 'Cashbook', icon: Wallet },
   ] },
-  { title: 'Records', items: [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, items: [
+    { to: '/dashboard', label: 'Overview', icon: LayoutDashboard },
+    { to: '/cashbook', label: 'Cashbook', icon: Wallet },
     { to: '/transactions', label: 'Transactions', icon: BookOpen },
     { to: '/collateral', label: 'Collateral', icon: Gem },
     { to: '/reports', label: 'Reports', icon: FileBarChart },
     { to: '/insights', label: 'Insights', icon: Lightbulb },
+    { to: '/settings', label: 'Settings', icon: Settings },
   ] },
-  { title: 'System', items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
 ]
 
 /** On a tablet the sidebar is a narrow strip: icons with the names kept for screen readers and as tooltips. */
@@ -47,13 +48,20 @@ function Logo({ narrow = false }: { narrow?: boolean }) {
 }
 
 function Nav({ onNavigate, narrow = false }: { onNavigate?: () => void; narrow?: boolean }) {
+  const { pathname } = useLocation()
+  const side = SIDES[1]!.items.some((i) => pathname.startsWith(i.to)) ? SIDES[1]! : SIDES[0]!
   return (
     <nav aria-label="Main" className={`flex-1 space-y-5 overflow-y-auto px-3 py-4 ${narrow ? 'md:max-lg:space-y-3' : ''}`}>
-      {NAV.map((group) => (
-        <div key={group.title}>
-          <p className={`mb-1.5 px-3 text-xs font-medium text-text-muted ${wide(narrow)}`}>{group.title}</p>
+      <div className={`grid grid-cols-2 gap-1 rounded-xl bg-surface-sunken p-1 ${narrow ? 'md:max-lg:grid-cols-1' : ''}`}>
+        {SIDES.map((s) => (
+          <Link key={s.to} to={s.to} onClick={onNavigate} aria-current={s === side || undefined} title={narrow ? s.label : undefined}
+            className={`flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-lg px-1 text-center text-[0.8125rem] font-semibold leading-tight transition-colors ${narrow ? 'md:max-lg:min-h-11' : ''} ${s === side ? 'bg-brand text-white' : 'text-text-secondary hover:bg-surface-hover'}`}>
+            <s.icon className="size-5 shrink-0" aria-hidden /><span className={wide(narrow)}>{s.label}</span>
+          </Link>
+        ))}
+      </div>
           <ul className="space-y-0.5">
-            {group.items.map((item) => (
+            {side.items.map((item) => (
               <li key={item.to}>
                 <NavLink
                   to={item.to} end={item.to === '/'} onClick={onNavigate} title={narrow ? item.label : undefined}
@@ -64,8 +72,6 @@ function Nav({ onNavigate, narrow = false }: { onNavigate?: () => void; narrow?:
               </li>
             ))}
           </ul>
-        </div>
-      ))}
     </nav>
   )
 }
@@ -142,10 +148,10 @@ function Drawer({ onClose }: { onClose: () => void }) {
 }
 
 const TABS = [
-  { to: '/', label: 'Home', icon: LayoutDashboard },
+  { to: '/', label: 'Collection', icon: HandCoins },
   { to: '/customers', label: 'Customers', icon: Users },
-  { to: '/payments/receipt', label: 'Payment', icon: Plus, main: true },
-  { to: '/collections', label: 'Collections', icon: CalendarClock },
+  { to: '/customers/new', label: 'New account', icon: Plus, main: true },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
 ]
 const tab = 'flex min-h-15 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors focus-visible:-outline-offset-2'
 
@@ -192,7 +198,6 @@ export function AppLayout() {
             <IconButton label="Switch between light and dark" onClick={() => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')}>
               <Sun className="hidden size-4 dark:block" aria-hidden /><Moon className="size-4 dark:hidden" aria-hidden />
             </IconButton>
-            <ButtonLink to="/payments/receipt" className="max-md:hidden" icon={<Plus className="size-4" aria-hidden />}>Payment</ButtonLink>
           </div>
         </header>
 
@@ -212,7 +217,7 @@ export function AppLayout() {
 
       <nav aria-label="Shortcuts" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-border-base bg-surface-raised pb-[env(safe-area-inset-bottom)] md:hidden">
         {TABS.map((item) => (
-          <NavLink key={item.to} to={item.to} end={item.to === '/'} className={({ isActive }) => `${tab} ${isActive || item.main ? 'text-accent' : 'text-text-muted'}`}>
+          <NavLink key={item.to} to={item.to} end={item.to === '/' || location.pathname === '/customers/new'} className={({ isActive }) => `${tab} ${isActive || item.main ? 'text-accent' : 'text-text-muted'}`}>
             {item.main ? <span className="flex h-7 w-11 items-center justify-center rounded-full bg-brand text-white"><item.icon className="size-5" aria-hidden /></span> : <span className="flex h-7 items-center"><item.icon className="size-5" aria-hidden /></span>} {item.label}
           </NavLink>
         ))}

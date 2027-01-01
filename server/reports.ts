@@ -1,12 +1,12 @@
 import type {
-  AccountStatus, AccountSummary, ClosedAccountsReport, CollateralRegisterEntry, CollectionsReport, CustomerDetail,
+  AccountStatus, AccountSummary, ClosedAccountsReport, CollateralRegisterEntry, CollectionList, CollectionRow, CollectionsReport, CustomerDetail,
   CustomerSummary, DailyActivityReport, DashboardReport, DateRange, DueItem, FinanceType, FinanceTypePerformance,
   FinanceTypeReport, IntegrityReport, MethodTotals, MonthlyComparison, MonthStats, OutstandingReport, Paged, ScheduleReport, Transaction,
   TrendPoint, WeeklyReport, AccountLedger, Expense,
 } from '@/domain/types'
 import type { SettlementPreview } from '@/api/contracts'
 import { addDays, addMonths, daysBetween, isISODate, minDate } from '../src/finance/calendar.ts'
-import { addComponents, fromPaise, sumOutstanding, toOutstanding, toPaise, ZERO, type Components } from '../src/finance/engine.ts'
+import { addComponents, fromPaise, openParts, sumOutstanding, toOutstanding, toPaise, ZERO, type Components } from '../src/finance/engine.ts'
 import { effectOf, toTransaction, TYPE_LABEL, type Books, type CustomerRow, type EntryRow, type ExpenseRow } from './books.ts'
 import { cashbookDay, cashRows, openingCash, sumDelta } from './cashbook.ts'
 import { findBrokenAudit } from './core.ts'
@@ -74,8 +74,8 @@ export class Reports {
     if (q.search?.trim()) {
       const s = q.search.trim()
       const digits = s.replace(/\D/g, '')
-      where.push(`(instr(lower(name), lower(?)) > 0 ${digits.length >= 3 ? 'OR instr(phone_digits, ?) > 0' : ''})`)
-      params.push(s, ...(digits.length >= 3 ? [digits] : []))
+      where.push(`(instr(lower(name), lower(?)) > 0 OR instr(lower(coalesce(father_name, '')), lower(?)) > 0 ${digits.length >= 3 ? 'OR instr(phone_digits, ?) > 0' : ''})`)
+      params.push(s, s, ...(digits.length >= 3 ? [digits] : []))
     }
     if (q.status === 'active' || q.status === 'inactive') {
       where.push('status = ?')
@@ -86,6 +86,40 @@ export class Reports {
     const rows = this.books.db.all<CustomerRow>(
       `SELECT * FROM customers ${clause} ORDER BY name COLLATE NOCASE, id LIMIT ? OFFSET ?`, ...params, q.pageSize, (q.page - 1) * q.pageSize)
     return { items: this.books.summarise(rows), total, page: q.page, pageSize: q.pageSize }
+  }
+
+  /** One line per person with money outstanding, for the collection round. */
+  collect(): CollectionList {
+    const today = this.today()
+    const paid = new Map<string, number>()
+    let collected = 0
+    for (const e of this.books.entries("date = ? AND kind = 'receipt'", [today])) {
+      collected += signed(e)
+      if (e.type === 'receipt' && !e.reversed_by) paid.set(e.account_id, (paid.get(e.account_id) ?? 0) + e.amount)
+    }
+    const people = new Map(this.books.accountRows().map((a) => [a.id, a]))
+    const due = new Map<string, DueItem[]>()
+    for (const d of this.books.dueItems()) due.set(d.accountId, [...(due.get(d.accountId) ?? []), d])
+    const rows = this.books.accounts().filter((a) => a.hasEntries && (paid.has(a.id) || (isOpen(a) && toPaise(a.outstanding.total) > 0))).map((a): CollectionRow => {
+      const items = due.get(a.id) ?? []
+      const unpaid = items.filter((d) => d.status !== 'paid')
+      const owed = { principal: toPaise(a.outstanding.principal), interest: toPaise(a.outstanding.interest), other: toPaise(a.outstanding.other) }
+      const parts = openParts(items.map((d) => ({ principal: toPaise(d.expected.principal), interest: toPaise(d.expected.interest), other: toPaise(d.expected.other) })), owed)
+      const now = sum(unpaid.filter((d) => d.dueDate <= today), (d) => toPaise(d.balanceAmount))
+      const person = people.get(a.id)!
+      const photo = this.books.photo(person.photo_id)
+      return {
+        accountId: a.id, customerId: a.customerId, customerName: a.customerName, customerPhone: a.customerPhone,
+        ...(person.father_name ? { fatherName: person.father_name } : {}), ...(photo ? { photo } : {}),
+        financeType: a.financeType, frequency: a.currentTerms.repaymentFrequency, outstanding: a.outstanding, receivedTotal: a.receivedTotal,
+        dueNow: fromPaise(Math.min(now, toPaise(a.outstanding.total))), overdueDays: a.overdueDays, paidToday: fromPaise(paid.get(a.id) ?? 0),
+        next: unpaid[0] ? { scheduleItemId: unpaid[0].scheduleItemId, dueDate: unpaid[0].dueDate, amount: unpaid[0].balanceAmount, followUpDone: unpaid[0].followUpDone, followUpNote: unpaid[0].followUpNote } : null,
+        paidCount: items.length - unpaid.length, count: items.length, lastDueDate: items.at(-1)?.dueDate ?? null,
+        simple: items.length > 0 && parts.length > 0 && (a.unpostedInterest === null || a.unpostedInterest === '0.00'),
+        open: parts.map((l) => ({ principal: fromPaise(l.principal), interest: fromPaise(l.interest), other: fromPaise(l.other) })),
+      }
+    })
+    return { today, collectedToday: fromPaise(collected), rows }
   }
 
   /** Same phone number, or exactly the same name. Shown as a question, never merged automatically. */

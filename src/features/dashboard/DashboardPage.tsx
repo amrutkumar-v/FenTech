@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Banknote, Calculator, Receipt, UserPlus } from 'lucide-react'
+import { Banknote, BookOpen, Calculator, FileBarChart } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { getApi } from '@/api/provider'
 import type { DueItem } from '@/domain/types'
@@ -31,10 +31,10 @@ function DueList({ items, late }: { items: DueItem[]; late?: boolean }) {
 }
 
 const ACTIONS = [
-  { to: '/payments/receipt', label: 'Record payment', icon: Receipt },
-  { to: '/customers/new', label: 'New customer', icon: UserPlus },
   { to: '/cashbook?do=expense', label: 'Add expense', icon: Banknote },
   { to: '/cashbook?do=count', label: 'Count cash', icon: Calculator },
+  { to: '/transactions', label: 'Transactions', icon: BookOpen },
+  { to: '/reports', label: 'Reports', icon: FileBarChart },
 ]
 
 export default function DashboardPage() {
@@ -78,7 +78,7 @@ export default function DashboardPage() {
               </section>
 
               <div className="grid items-start gap-6 lg:grid-cols-2">
-                <Card className="overflow-hidden"><CardHeader title="Overdue" actions={<ButtonLink to="/collections" size="sm" variant="ghost">Collections</ButtonLink>} />{x.overdueItems.length ? <DueList items={x.overdueItems.slice(0, 5)} late /> : <EmptyState title="Nothing is overdue" />}</Card>
+                <Card className="overflow-hidden"><CardHeader title="Overdue" actions={<ButtonLink to="/" size="sm" variant="ghost">Collection</ButtonLink>} />{x.overdueItems.length ? <DueList items={x.overdueItems.slice(0, 5)} late /> : <EmptyState title="Nothing is overdue" />}</Card>
                 <Card className="overflow-hidden"><CardHeader title="Coming up" subtitle="Scheduled" />{x.upcoming.length ? <DueList items={x.upcoming.slice(0, 5)} /> : <EmptyState title="Nothing is scheduled" />}</Card>
               </div>
 

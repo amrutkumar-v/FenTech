@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Banknote, CalendarPlus, Pencil, Receipt } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import type { AccountSummary, LedgerRow } from '@/domain/types'
+import { PayDialog } from '@/features/collections/PayDialog'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { ReportPage } from '@/features/reports/ReportPage'
 import { entryDescription, EntryName, MethodName } from '@/features/transactions/columns'
@@ -21,6 +22,7 @@ import { EmptyState, Loaded } from '@/ui/States'
 import { DataTable, toSheet, type Column } from '@/ui/Table'
 import { useToast } from '@/ui/Toast'
 import { dueColumns } from './dueColumns'
+import { InstalmentCard } from './InstalmentCard'
 import { InterestPanel } from './InterestPanel'
 import { BASIS_TEXT, describeRate, FREQUENCY_TEXT, PARTIAL_TEXT, ROUNDING_TEXT } from './TermsFields'
 
@@ -64,6 +66,22 @@ function CancelAccount({ account }: { account: AccountSummary }) {
   )
 }
 
+/** Newest first. The full ledger is in the details. */
+function PaymentsSoFar({ rows }: { rows: LedgerRow[] }) {
+  const paid = rows.map((r) => r.transaction).filter((t) => t.type === 'receipt').reverse()
+  const [all, setAll] = useState(false)
+  if (paid.length === 0) return null
+  return (
+    <Card className="no-print overflow-hidden">
+      <CardHeader title="Payments so far" />
+      <ul className="divide-y divide-border-base border-t border-border-base">
+        {(all ? paid : paid.slice(0, 5)).map((t) => <li key={t.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"><span className="min-w-0"><span className="font-medium">{formatDate(t.date)}</span><span className="block text-sm"><EntryName t={t} /></span></span><span className={`num shrink-0 text-lg font-semibold ${t.reversedById ? 'text-text-muted line-through' : ''}`}>{formatINR(t.amount)}</span></li>)}
+      </ul>
+      {paid.length > 5 && !all && <div className="border-t border-border-base p-2"><Button variant="ghost" className="w-full" onClick={() => setAll(true)}>Show all payments</Button></div>}
+    </Card>
+  )
+}
+
 export default function AccountDetailPage() {
   const { id = '' } = useParams()
   const { can } = useAuth()
@@ -71,25 +89,33 @@ export default function AccountDetailPage() {
   const schedule = useQuery({ queryKey: ['schedule', id], queryFn: () => getApi().getSchedule(id) })
   const terms = useQuery({ queryKey: ['terms', id], queryFn: () => getApi().listTermsHistory(id) })
   const collateral = useQuery({ queryKey: ['collateral', 'account', id], queryFn: () => getApi().listCollateral({ accountId: id }) })
+  const collect = useQuery({ queryKey: ['collect'], queryFn: () => getApi().getCollectionList() })
+  const [paying, setPaying] = useState(false)
+  const [more, setMore] = useState(false)
   const a = ledger.data?.account
   const open = !!a && a.status !== 'closed' && a.status !== 'cancelled'
   const items = schedule.data ?? []
+  const row = collect.data?.rows.find((r) => r.accountId === id && r.count > 0)
   const planned = addMoney('0', ...items.map((i) => i.balanceAmount))
 
   return (
     <ReportPage
-      title={a ? `${FINANCE_TYPE_LABELS[a.financeType]} account` : 'Account'} about={a && `${a.customerName} · ${a.customerPhone} · since ${formatDate(a.startDate)}`}
+      title={a ? `${FINANCE_TYPE_LABELS[a.financeType]} account` : 'Account'} about={a && `${a.customerName}${a.customerPhone && ` · ${a.customerPhone}`} · since ${formatDate(a.startDate)}`}
       back={a ? { to: `/customers/${a.customerId}`, label: a.customerName } : { to: '/customers', label: 'Customers' }}
       sheets={ledger.data && [toSheet('Ledger', LEDGER_COLUMNS, ledger.data.rows), ...(items.length ? [toSheet('Schedule', dueColumns(false), items)] : [])]}
     >
       <Loaded query={ledger}>
         {({ account: x, rows }) => (
           <div className="space-y-6">
+            {row && <InstalmentCard row={row} onPay={open && row.simple && can('transactions:record') ? () => setPaying(true) : undefined} />}
+            {row?.simple && <PaymentsSoFar rows={rows} />}
+            {row?.simple && <Button variant="secondary" className="no-print w-full" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Hide the details' : 'Show all details'}</Button>}
+            <div className={`space-y-6 ${row?.simple && !more ? 'hidden print:block' : ''}`}>
             <div className="no-print flex flex-wrap items-center gap-2">
               <StatusBadge status={x.status} />
               {open && can('transactions:record') && (
                 <>
-                  {x.hasEntries && <ButtonLink to={`/payments/receipt?accountId=${x.id}`} size="sm" icon={<Receipt className="size-4" aria-hidden />}>Record payment</ButtonLink>}
+                  {x.hasEntries && <ButtonLink to={`/payments/receipt?accountId=${x.id}`} size="sm" variant={row?.simple ? 'secondary' : 'primary'} icon={<Receipt className="size-4" aria-hidden />}>Record payment</ButtonLink>}
                   <ButtonLink to={`/payments/disburse?accountId=${x.id}`} size="sm" variant={x.hasEntries ? 'secondary' : 'primary'} icon={<Banknote className="size-4" aria-hidden />}>Record disbursement</ButtonLink>
                   <ButtonLink to={`/payments/charge?accountId=${x.id}`} size="sm" variant="secondary">Add charge</ButtonLink>
                 </>
@@ -153,6 +179,8 @@ export default function AccountDetailPage() {
                 )}
               </div>
             </div>
+            </div>
+            {paying && row && <PayDialog row={row} onClose={() => setPaying(false)} />}
           </div>
         )}
       </Loaded>

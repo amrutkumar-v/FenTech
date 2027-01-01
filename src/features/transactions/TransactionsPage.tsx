@@ -30,7 +30,7 @@ export default function TransactionsPage() {
 
   return (
     <ReportPage
-      title="Transactions" about={periodLabel(period.range)} back={{ to: '/', label: 'Dashboard' }}
+      title="Transactions" about={periodLabel(period.range)} back={{ to: '/dashboard', label: 'Dashboard' }}
       sheets={data && [toSheet('Transactions', TRANSACTION_COLUMNS, data.items, data.total > PAGE ? [`Page ${no} of ${Math.ceil(data.total / PAGE)}, ${data.total} entries in all`] : undefined)]}
       filters={
         <>

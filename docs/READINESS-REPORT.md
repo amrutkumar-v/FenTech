@@ -6,7 +6,7 @@
 
 The bookkeeping is correct in every test, nothing confirmed was ever lost, and no known defect is open. Two conditions stand before real use:
 
-1. The **owner approves** the 20 decisions and 13 calculation rules.
+1. The **owner approves** the 20 decisions and 15 calculation rules.
 2. A **qualified adviser** confirms the legal and accounting points.
 
 Until then the server refuses every real money entry. No approval has been given.
@@ -137,7 +137,7 @@ There is no legal, accounting or regulatory certification, and automatic tests c
 
 ## Owner approvals
 
-- [ ] 20 decisions and 13 calculation rules: [checklist](BUSINESS-VALIDATION.md), sections A and B
+- [ ] 20 decisions and 15 calculation rules: [checklist](BUSINESS-VALIDATION.md), sections A and B
 - [ ] Three settled loans compared
 - [ ] Legal points, section C, and the accounting points above
 

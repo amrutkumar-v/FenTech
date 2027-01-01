@@ -4,6 +4,7 @@ import type {
   AppMeta,
   BusinessProfile,
   ClosedAccountsReport,
+  CollectionList,
   CollectionsReport,
   DashboardReport,
   DeviceSession,
@@ -63,6 +64,8 @@ export interface CreateCustomerInput {
   /** Client-assigned stable ID (offline-first, BR-011). */
   id: string
   name: string
+  fatherName?: string
+  /** Empty when the person has none. */
   phone: string
   address?: string
   notes?: string
@@ -71,6 +74,7 @@ export interface CreateCustomerInput {
 
 export interface UpdateCustomerInput {
   name?: string
+  fatherName?: string
   phone?: string
   address?: string
   notes?: string
@@ -103,6 +107,27 @@ export interface CreateAccountInput {
     reference?: string
     photoFiles: File[]
   }
+}
+
+/** Money given in one step: agreement, hand-over, interest and instalments together. */
+export interface GiveLoanInput {
+  /** ID of the new account. */
+  id: string
+  customerId: string
+  financeType: Exclude<FinanceType, 'other'>
+  principal: Money
+  percent: string
+  per: 'loan' | 'period'
+  frequency: 'weekly' | 'monthly'
+  count: number
+  startDate: ISODate
+  firstDueDate: ISODate
+  method: PaymentMethod
+  reference?: string
+  notes?: string
+  /** Total shown on the screen; nothing is saved if the server finds another one. */
+  expectedTotal: Money
+  collateral?: CreateAccountInput['collateral']
 }
 
 export interface UpdateTermsInput {
@@ -247,6 +272,7 @@ export interface ApiClient {
   >
   getAccount(id: string): Promise<AccountSummary>
   createAccount(input: CreateAccountInput): Promise<FinanceAccount>
+  giveLoan(input: GiveLoanInput): Promise<FinanceAccount>
   updateTerms(accountId: string, input: UpdateTermsInput): Promise<AgreementVersion>
   listTermsHistory(accountId: string): Promise<AgreementVersion[]>
   closeAccount(accountId: string, input: { confirmAllDuesSettled: boolean; note?: string }): Promise<FinanceAccount>
@@ -273,6 +299,7 @@ export interface ApiClient {
   reverseTransaction(id: string, input: ReverseTransactionInput): Promise<Transaction>
 
   /* Schedules / collections (COLL-*) */
+  getCollectionList(): Promise<CollectionList>
   listDueItems(q: { date?: ISODate; includeUpcoming?: boolean; onlyOverdue?: boolean }): Promise<DueItem[]>
   setFollowUp(scheduleItemId: string, input: FollowUpInput): Promise<DueItem>
 

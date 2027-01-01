@@ -135,7 +135,7 @@ async function main(): Promise<void> {
     case 'approve': {
       console.log('This unlocks REAL entries. Continue only with the signed checklist from docs/BUSINESS-VALIDATION.md in your hand.\n')
       for (const q of [
-        'Did the owner approve all 13 calculation rules exactly as written?',
+        'Did the owner approve all 15 calculation rules exactly as written?',
         'Did the owner answer all 20 decisions, and does the system already work that way?',
         'Did a qualified adviser confirm that the legal requirements are met?',
       ]) if ((await ask(`${q} Type yes: `)).trim().toLowerCase() !== 'yes') throw new Error('Nothing was recorded. Real entries stay locked.')

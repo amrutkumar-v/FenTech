@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { FileText, Pencil, Phone, Plus, Receipt } from 'lucide-react'
+import { FileText, HandCoins, Pencil, Phone, Receipt } from 'lucide-react'
 import { getApi } from '@/api/provider'
 import { useAuth } from '@/features/auth/AuthProvider'
 import { dueColumns } from '@/features/accounts/dueColumns'
@@ -29,10 +29,11 @@ export default function CustomerProfilePage() {
             <PageHeader
               back={{ to: '/customers', label: 'Customers' }}
               title={<span className="flex items-center gap-3"><Avatar customer={c} className="size-12" />{c.name}{c.status === 'inactive' && <StatusBadge status="inactive" />}</span>}
-              subtitle={<a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="num inline-flex min-h-8 items-center gap-1.5 underline"><Phone className="size-3.5" aria-hidden />{c.phone}</a>}
+              subtitle={<>{c.fatherName && <span className="block">Father: <span translate="no">{c.fatherName}</span></span>}{c.phone && <a href={`tel:${c.phone.replace(/[^\d+]/g, '')}`} className="num inline-flex min-h-8 items-center gap-1.5 underline"><Phone className="size-3.5" aria-hidden />{c.phone}</a>}</>}
               actions={
                 <>
-                  {c.activeAccountCount > 0 && <ButtonLink to={`/payments/receipt?customerId=${c.id}`} size="sm" icon={<Receipt className="size-4" aria-hidden />}>Record payment</ButtonLink>}
+                  {can('accounts:write') && c.status === 'active' && <ButtonLink to={`/accounts/new?customerId=${c.id}`} size="sm" icon={<HandCoins className="size-4" aria-hidden />}>Give money</ButtonLink>}
+                  {c.activeAccountCount > 0 && <ButtonLink variant="secondary" to={`/payments/receipt?customerId=${c.id}`} size="sm" icon={<Receipt className="size-4" aria-hidden />}>Record payment</ButtonLink>}
                   <ButtonLink to={`/reports/customer/${c.id}`} size="sm" variant="secondary" icon={<FileText className="size-4" aria-hidden />}>Statement</ButtonLink>
                   {can('customers:write') && <ButtonLink to={`/customers/${c.id}/edit`} size="sm" variant="secondary" icon={<Pencil className="size-4" aria-hidden />}>Edit</ButtonLink>}
                 </>
@@ -41,8 +42,8 @@ export default function CustomerProfilePage() {
             <div className="grid items-start gap-6 min-[84rem]:grid-cols-3">
               <div className="min-w-0 space-y-6 min-[84rem]:col-span-2">
                 <Card className="overflow-hidden">
-                  <CardHeader title="Accounts" subtitle="One for each finance type" actions={can('accounts:write') && c.status === 'active' && <ButtonLink to={`/accounts/new?customerId=${c.id}`} size="sm" variant="secondary" icon={<Plus className="size-4" aria-hidden />}>Open account</ButtonLink>} />
-                  {c.accounts.length === 0 ? <EmptyState title="No accounts yet" /> : (
+                  <CardHeader title="Money given" />
+                  {c.accounts.length === 0 ? <EmptyState title="No money is given yet" action={can('accounts:write') && c.status === 'active' && <ButtonLink size="lg" to={`/accounts/new?customerId=${c.id}`} icon={<HandCoins className="size-5" aria-hidden />}>Give money</ButtonLink>} /> : (
                     <ul className="divide-y divide-border-base border-t border-border-base">
                       {c.accounts.map((a) => (
                         <li key={a.id}>

@@ -38,7 +38,7 @@ On Windows, open `Install.cmd` once and then `Start.cmd`. The [owner's guide](do
 - Money is counted in whole paise. Interest uses exact decimals and is rounded once.
 - No rate, penalty, grace period or allocation order is built in. Interest is calculated only from terms and rules recorded on the account; otherwise the app says it is not configured.
 - Calculated interest is a proposal. It joins the balance only when the operator posts it.
-- The operator splits every payment between principal, interest and other dues.
+- Every payment is split between principal, interest and other dues. The collection screen fills in the split (oldest instalment first, interest before principal) and shows it before saving; the detailed form takes it by hand.
 - Posted entries cannot be changed or deleted, not even with direct SQL. A mistake is corrected by a linked reversal with a reason.
 - An account closes only at a zero balance with no interest left to post.
 - Entries made offline wait on the device and reach the server exactly once.

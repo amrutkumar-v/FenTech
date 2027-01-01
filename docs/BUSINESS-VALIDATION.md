@@ -11,7 +11,7 @@ How to use it: print it, tick one box in every row, and write any difference nex
 | OD-001 | Interest methods, with worked examples | Simple interest and an agreed fixed total are calculated. Compound and "other" are recorded in words and charged by hand until an approved example exists | ☐ Yes ☐ No | |
 | OD-002 | Rate units | Percent per day, week, month or year, or a fixed amount. Units are never converted into each other | ☐ Yes ☐ No | |
 | OD-003 | Start, end, part periods, early settlement | Interest starts with the terms' start date. The operator chooses per account: by days, full period, or completed periods only. No early-settlement discount or fee | ☐ Yes ☐ No | |
-| OD-004 | Payment split | Always entered by the operator: principal, interest, other | ☐ Yes ☐ No | |
+| OD-004 | Payment split | The collection screen fills it in by rule 15 and shows it before saving. The detailed form lets the operator enter principal, interest and other by hand | ☐ Yes ☐ No | |
 | OD-005 | Grace period, late fees | None. An unpaid instalment is overdue the day after its due date | ☐ Yes ☐ No | |
 | OD-006 | Calendar | Months keep the day; a missing day becomes the month's last day. Holidays and Sundays are not moved | ☐ Yes ☐ No | |
 | OD-007 | Rounding | Chosen per account: paisa, nearest rupee, rupee up or rupee down. Applied once to each calculated total | ☐ Yes ☐ No | |
@@ -29,7 +29,7 @@ How to use it: print it, tick one box in every row, and write any difference nex
 | OD-019 | Technology | One Node.js process and one SQLite file on the owner's computer | ☐ Yes ☐ No | |
 | OD-020 | Paper registers | No import. Only records of the app's first version can be taken over | ☐ Yes ☐ No | |
 
-## B. Thirteen calculation rules
+## B. Fifteen calculation rules
 
 Every result below was worked out by hand, and an automatic test checks that the system gives the same. Please also compare at least three loans that you have already settled on paper: one with part payments, one closed early, and one with a correction.
 
@@ -48,6 +48,8 @@ Every result below was worked out by hand, and an automatic test checks that the
 | 11 | Equal instalments: remaining paise go into the last one. | ₹1,000 in three instalments | **₹333.33, ₹333.33, ₹333.34** | ☐ Yes ☐ No |
 | 12 | The schedule covers the oldest instalment first. This is only a view and does not change how a payment was split. | ₹500 paid on the instalments of rule 11 | **1st paid; 2nd ₹166.67 of ₹333.33** | ☐ Yes ☐ No |
 | 13 | Money collected is not profit. Principal and interest are always shown apart. | ₹10,600 received: ₹10,000 principal and ₹600 interest | **Collected ₹10,600.00; interest ₹600.00** | ☐ Yes ☐ No |
+| 14 | *Give money* form: the whole interest is added on the first day and does not change when the person pays early or late. The percentage counts once, or once for every week or month. Instalments are equal whole rupees; the last one takes the rest. | ₹10,000 for 10 weeks at 2% for every week: ₹10,000 × 2% × 10 = ₹2,000. At 2% once: ₹200 | **₹12,000, 10 × ₹1,200; once: ₹10,200, 10 × ₹1,020** | ☐ Yes ☐ No |
+| 15 | *Collect money* button: a payment goes to the oldest instalment first, and inside an instalment to interest first, then other dues, then principal. | The first loan of rule 14: each ₹1,200 is ₹1,000 principal and ₹200 interest. ₹500 is received | **₹200 interest, ₹300 principal** | ☐ Yes ☐ No |
 
 ### Choices made for each account
 

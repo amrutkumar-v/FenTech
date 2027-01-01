@@ -6,11 +6,11 @@ import type {
 import type { SettlementPreview } from '@/api/contracts'
 import { isISODate, addMonths } from '../src/finance/calendar.ts'
 import {
-  boundaryProblem, fromPaise, lowestPrincipal, MAX_ENTRY_PAISE, toOutstanding, toPaise, whyNotCalculable,
+  boundaryProblem, fromPaise, lowestPrincipal, MAX_ENTRY_PAISE, planLoan, toOutstanding, toPaise, whyNotCalculable,
   type Components, type TermsVersion,
 } from '../src/finance/engine.ts'
 import { audit, once, plainDate, rupees } from './core.ts'
-import { Books, toTransaction, TYPE_LABEL, type AccountRow, type EntryRow } from './books.ts'
+import { Books, NO_PHONE, toTransaction, TYPE_LABEL, type AccountRow, type EntryRow } from './books.ts'
 import { cashbookDay } from './cashbook.ts'
 import { conflict, invalid, notFound } from './errors.ts'
 import { randomUUID } from 'node:crypto'
@@ -51,16 +51,25 @@ const termsFields = {
   agreementTerms: text(5000),
 }
 
+const collateral = z.object({ id, description: need(1000), reference: optional(200), photos: z.array(photo).min(1, 'Add at least one photo').max(10) })
+
 const schemas = {
-  createCustomer: z.object({ id, name: need(120), phone: need(30), address: optional(500), notes: optional(2000), photo: photo.nullish() }),
+  createCustomer: z.object({ id, name: need(120), fatherName: optional(120), phone: text(30).default(''), address: optional(500), notes: optional(2000), photo: photo.nullish() }),
   updateCustomer: z.object({
-    name: need(120).optional(), phone: need(30).optional(), address: text(500).nullish(), notes: text(2000).nullish(),
+    name: need(120).optional(), fatherName: text(120).nullish(), phone: text(30).optional(), address: text(500).nullish(), notes: text(2000).nullish(),
     status: z.enum(['active', 'inactive']).optional(), photo: photo.nullish(), removePhoto: z.boolean().optional(), baseUpdatedAt: z.string().optional(),
   }),
   createAccount: z.object({
     id, customerId: id, financeType: z.enum(['free_hand', 'gold', 'papers', 'property', 'other']), collateralBacked: z.boolean(),
     disbursedAmount: amount, startDate: date, ...termsFields, notes: optional(2000),
-    collateral: z.object({ id, description: need(1000), reference: optional(200), photos: z.array(photo).min(1, 'Add at least one photo').max(10) }).nullish(),
+    collateral: collateral.nullish(),
+  }),
+  giveLoan: z.object({
+    id: z.string().regex(/^[\w-]{8,70}$/, 'Invalid ID'), customerId: id, financeType: z.enum(['free_hand', 'gold', 'papers', 'property']),
+    principal: amount, percent: z.string().trim().regex(/^\d{1,3}(\.\d{1,3})?$/, 'Enter a number'), per: z.enum(['loan', 'period']),
+    frequency: z.enum(['weekly', 'monthly']), count: z.number().int().min(1, 'At least 1').max(520, 'At most 520'),
+    startDate: date, firstDueDate: date, method: cashMethod, reference: optional(120), notes: optional(2000), expectedTotal: amount,
+    collateral: collateral.nullish(),
   }),
   updateTerms: z.object({ ...termsFields, effectiveFrom: date, changedReason: need(500), expectedVersionNo: z.number().int().optional() }),
   close: z.object({ confirmAllDuesSettled: z.literal(true, 'Confirm that all dues are settled'), note: optional(1000) }),
@@ -151,7 +160,7 @@ export class Commands {
       (e) => this.books.toCustomer(this.books.customerRow(e)),
       () => {
         this.db.insert('customers', {
-          id: v.id, name: v.name, phone: v.phone, phone_digits: v.phone.replace(/\D/g, ''), address: v.address, notes: v.notes,
+          id: v.id, name: v.name, father_name: v.fatherName, phone: v.phone || NO_PHONE, phone_digits: v.phone.replace(/\D/g, ''), address: v.address, notes: v.notes,
           photo_id: v.photo ? this.savePhoto(v.photo) : null, status: 'active', created_at: this.now(), updated_at: this.now(),
         })
         this.log(actor, 'customer.create', 'customer', v.id, { change: v.name })
@@ -164,7 +173,7 @@ export class Commands {
     return this.db.tx(() => {
       const row = this.books.customerRow(customerId)
       const next = {
-        name: v.name ?? row.name, phone: v.phone ?? row.phone,
+        name: v.name ?? row.name, father_name: v.fatherName === undefined ? row.father_name : v.fatherName || null, phone: v.phone ?? row.phone,
         address: v.address === undefined ? row.address : v.address || null,
         notes: v.notes === undefined ? row.notes : v.notes || null, status: v.status ?? row.status,
       }
@@ -175,12 +184,12 @@ export class Commands {
         throw conflict('This customer was changed on another device after you opened it. Review the current details first. Nothing was overwritten.')
       }
       this.db.run(
-        'UPDATE customers SET name=?, phone=?, phone_digits=?, address=?, notes=?, status=?, photo_id=?, updated_at=? WHERE id=?',
-        next.name, next.phone, next.phone.replace(/\D/g, ''), next.address, next.notes, next.status,
+        'UPDATE customers SET name=?, father_name=?, phone=?, phone_digits=?, address=?, notes=?, status=?, photo_id=?, updated_at=? WHERE id=?',
+        next.name, next.father_name, next.phone || NO_PHONE, next.phone.replace(/\D/g, ''), next.address, next.notes, next.status,
         v.photo ? this.savePhoto(v.photo) : v.removePhoto ? null : row.photo_id, this.now(), customerId,
       )
       this.log(actor, 'customer.update', 'customer', customerId, {
-        change: [...changes.map((k) => `${k}: ${row[k] ?? '—'} → ${next[k] ?? '—'}`), ...(photoChange ? ['photo changed'] : [])].join('; '),
+        change: [...changes.map((k) => `${k}: ${row[k] || '—'} → ${next[k] || '—'}`), ...(photoChange ? ['photo changed'] : [])].join('; '),
       })
       return this.books.toCustomer(this.books.customerRow(customerId))
     })
@@ -235,6 +244,42 @@ export class Commands {
         this.log(actor, 'collateral.record', 'collateral', v.collateral.id, { change: v.collateral.description })
       }
       this.log(actor, 'account.create', 'account', v.id, { change: `${customer.name}, ${TYPE_LABEL[v.financeType]}, agreed principal ${fromPaise(v.disbursedAmount)}` })
+      return { entityId: v.id, result: this.books.account(v.id) }
+    })
+  }
+
+  /**
+   * Money given in one step: agreement, hand-over, interest and instalments are
+   * saved together or not at all, each through its own normal rules.
+   */
+  giveLoan(actor: User, input: unknown): FinanceAccount {
+    const v = parse(schemas.giveLoan, input)
+    return once(this.db, this.clock, { id: `${v.id}_loan`, kind: 'give_loan', payload: v }, () => this.books.account(v.id), () => {
+      this.notFuture(v.startDate, 'startDate')
+      if (v.firstDueDate < v.startDate) throw invalid('The first payment cannot be before the money is given.', { firstDueDate: 'Too early' })
+      let plan: ReturnType<typeof planLoan>
+      try {
+        plan = planLoan(v)
+      } catch (err) {
+        throw invalid((err as Error).message, { count: (err as Error).message })
+      }
+      if (plan.total !== v.expectedTotal) throw conflict(`The total to pay back is ${rupees(plan.total)}, not ${rupees(v.expectedTotal)}. Check it again. Nothing was saved.`)
+      const unit = v.frequency === 'weekly' ? 'week' : 'month'
+      const agreement = plan.interest === 0 ? 'no interest' : `${v.percent}% interest ${v.per === 'loan' ? 'once for the whole loan' : `for each ${unit}`}, ${rupees(plan.interest)} in all`
+      this.createAccount(actor, {
+        id: v.id, customerId: v.customerId, financeType: v.financeType, collateralBacked: v.financeType !== 'free_hand', disbursedAmount: fromPaise(v.principal), startDate: v.startDate,
+        interestMethod: plan.interest ? 'fixed_total' : 'unspecified', rateValue: plan.interest ? fromPaise(plan.interest) : '0', rateUnit: 'fixed', repaymentFrequency: v.frequency,
+        interestPolicy: plan.interest ? { basis: 'original_principal', partialPeriod: 'completed_only', rounding: 'nearest_paisa' } : null,
+        agreementTerms: `${rupees(v.principal)} given, ${agreement}. ${rupees(plan.total)} to pay back in ${v.count} ${v.frequency} instalment${v.count === 1 ? '' : 's'}.`,
+        notes: v.notes, collateral: v.financeType === 'free_hand' ? null : v.collateral,
+      })
+      this.createTransaction(actor, {
+        id: `${v.id}_given`, customerId: v.customerId, accountId: v.id, type: 'disbursement', amount: fromPaise(v.principal), date: v.startDate, method: v.method, reference: v.reference,
+      })
+      if (plan.interest) this.postInterest(actor, v.id, { id: `${v.id}_interest`, asOf: v.startDate, expectedAmount: fromPaise(plan.interest) })
+      this.saveSchedule(actor, v.id, {
+        id: `${v.id}_plan`, reason: '', lines: plan.lines.map((l) => ({ dueDate: l.dueDate, principal: fromPaise(l.principal), interest: fromPaise(l.interest), other: '0' })),
+      })
       return { entityId: v.id, result: this.books.account(v.id) }
     })
   }

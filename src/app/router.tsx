@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType } from 'react'
-import { createBrowserRouter, isRouteErrorResponse, useRouteError, type RouteObject } from 'react-router-dom'
+import { createBrowserRouter, isRouteErrorResponse, Navigate, useRouteError, type RouteObject } from 'react-router-dom'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { Button, ButtonLink } from '@/ui/Button'
 import { EmptyState, ErrorState, PageSkeleton } from '@/ui/States'
@@ -17,7 +17,7 @@ const entry = () => import('@/features/payments/EntryPage')
 function RouteError() {
   const error = useRouteError()
   const updated = error instanceof Error && /dynamically imported|module script/i.test(error.message)
-  if (isRouteErrorResponse(error) && error.status === 404) return <EmptyState heading="h1" title="Page not found" action={<ButtonLink to="/">Dashboard</ButtonLink>} />
+  if (isRouteErrorResponse(error) && error.status === 404) return <EmptyState heading="h1" title="Page not found" action={<ButtonLink to="/">Collection</ButtonLink>} />
   return (
     <div>
       <ErrorState title={updated ? 'This page could not be opened' : 'This page has a problem'} message={updated ? 'The connection is missing or the app was updated.' : 'Your saved records are not affected.'} />
@@ -35,12 +35,14 @@ export const router = createBrowserRouter([
     children: [{
       errorElement: <RouteError />,
       children: [
-        page('', () => import('@/features/dashboard/DashboardPage')),
+        page('', () => import('@/features/collections/CollectionsPage')),
+        page('dashboard', () => import('@/features/dashboard/DashboardPage')),
         page('customers', () => import('@/features/customers/CustomersPage')),
         page('customers/new', () => import('@/features/customers/CustomerFormPage')),
         page('customers/:id', () => import('@/features/customers/CustomerProfilePage')),
         page('customers/:id/edit', () => import('@/features/customers/CustomerFormPage')),
-        page('accounts/new', () => import('@/features/accounts/AccountFormPage')),
+        page('accounts/new', () => import('@/features/accounts/GiveMoneyPage')),
+        page('accounts/new/detailed', () => import('@/features/accounts/AccountFormPage')),
         page('accounts/:id', () => import('@/features/accounts/AccountDetailPage')),
         page('accounts/:id/terms', () => import('@/features/accounts/TermsFormPage')),
         page('accounts/:id/schedule', () => import('@/features/accounts/SchedulePage')),
@@ -51,7 +53,7 @@ export const router = createBrowserRouter([
         page('payments/charge', entry, { kind: 'adjustment' }),
         page('receipts/:txnId', () => import('@/features/receipts/ReceiptPage')),
         page('transactions', () => import('@/features/transactions/TransactionsPage')),
-        page('collections', () => import('@/features/collections/CollectionsPage')),
+        { path: 'collections', element: <Navigate to="/" replace /> },
         page('cashbook', () => import('@/features/cashbook/CashbookPage')),
         page('insights', () => import('@/features/insights/InsightsPage')),
         page('reports', () => import('@/features/reports/ReportsHubPage')),

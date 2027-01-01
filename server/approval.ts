@@ -11,7 +11,7 @@ import type { Permission } from '../src/domain/permissions.ts'
  * Raise RULES_VERSION whenever a calculation rule in docs/BUSINESS-VALIDATION.md
  * changes. An older approval then no longer counts and the lock returns.
  */
-export const RULES_VERSION = 1
+export const RULES_VERSION = 2
 
 export const LOCKED_MESSAGE =
   'Real entries are locked until the business owner has approved the calculation rules and the legal requirements are checked. Nothing was saved.'

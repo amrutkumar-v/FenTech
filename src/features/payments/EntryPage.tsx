@@ -97,7 +97,7 @@ function EntryForm({ kind, account, onAnother }: { kind: Kind; account: AccountS
           <div className="flex flex-wrap gap-2">
             {!waiting && <ButtonLink to={`/receipts/${saved.id}`} icon={<Receipt className="size-4" aria-hidden />}>Open receipt</ButtonLink>}
             <ButtonLink to={`/accounts/${account.id}`} variant="secondary">Account</ButtonLink>
-            {kind === 'receipt' && <ButtonLink to="/collections" variant="secondary" icon={<CalendarClock className="size-4" aria-hidden />}>Collections</ButtonLink>}
+            {kind === 'receipt' && <ButtonLink to="/" variant="secondary" icon={<CalendarClock className="size-4" aria-hidden />}>Collection</ButtonLink>}
             <Button variant="ghost" onClick={onAnother}>Record another</Button>
           </div>
         </CardBody>
@@ -177,7 +177,7 @@ export default function EntryPage({ kind }: { kind: Kind }) {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title={TEXT[kind].title} back={accountId ? { to: `/accounts/${accountId}`, label: 'Account' } : { to: '/collections', label: 'Collections' }} />
+      <PageHeader title={TEXT[kind].title} back={accountId ? { to: `/accounts/${accountId}`, label: 'Account' } : { to: '/', label: 'Collection' }} />
       {accountId ? (
         account.error ? <ErrorState message={errorMessage(account.error)} onRetry={() => void account.refetch()} />
         : !account.data ? <LoadingState />

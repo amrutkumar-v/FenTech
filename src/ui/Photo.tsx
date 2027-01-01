@@ -17,6 +17,29 @@ function Preview({ file, onRemove }: { file: File; onRemove: () => void }) {
   )
 }
 
+/** One large round photo to tap: for a person. */
+export function FacePhoto({ file, current, onChange }: { file?: File; current?: string; onChange: (files: File[]) => void }) {
+  const id = useId()
+  const url = useMemo(() => (file ? URL.createObjectURL(file) : undefined), [file])
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
+  const shown = url ?? current
+  return (
+    <div className="flex flex-col items-center gap-1">
+      <label htmlFor={id} className="flex cursor-pointer flex-col items-center gap-2 rounded-xl p-2 text-sm font-medium text-accent focus-within:ring-2 focus-within:ring-accent">
+        {shown ? <img src={shown} alt="" className="size-28 rounded-full border border-border-base object-cover" />
+          : <span className="flex size-28 items-center justify-center rounded-full border-2 border-dashed border-border-strong bg-surface-sunken"><Camera className="size-9" aria-hidden /></span>}
+        {shown ? 'Change photo' : 'Take a photo (optional)'}
+        <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => {
+          const picked = Array.from(e.target.files ?? [])
+          e.target.value = ''
+          if (picked.length) onChange(picked)
+        }} />
+      </label>
+      {file && <button type="button" onClick={() => onChange([])} className="min-h-9 px-2 text-xs font-medium text-error">Remove</button>}
+    </div>
+  )
+}
+
 export function PhotoInput({ label, hint, error, required, files, onChange, multiple }: {
   label: string; hint?: string; error?: string; required?: boolean; files: File[]; onChange: (files: File[]) => void; multiple?: boolean
 }) {

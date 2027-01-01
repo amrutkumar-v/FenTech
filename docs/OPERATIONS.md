@@ -92,7 +92,7 @@ What it does **not** notice: changes to customer details, photos, users or follo
 
 ## Entries made offline
 
-New customers, accounts, payments, expenses, cash counts and follow-ups are kept on the device and sent when the server is back. Everything else needs the server: posting interest, reversals, changed terms, schedules, collateral release and closing. An account for a customer who is still waiting can be opened only after that customer is uploaded.
+New customers, accounts, loans given, payments, expenses, cash counts and follow-ups are kept on the device and sent when the server is back. Everything else needs the server: posting interest, reversals, changed terms, schedules, collateral release and closing. An account for a customer who is still waiting can be opened only after that customer is uploaded.
 
 If the server refuses an entry or finds a possible duplicate, it stays under Settings → Entries on this device until someone decides. Never clear the browser's data while entries are waiting; that erases them.
 

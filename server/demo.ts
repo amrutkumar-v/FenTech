@@ -1,5 +1,6 @@
 import type { User } from '@/domain/types'
 import { addDays, addMonths } from '../src/finance/calendar.ts'
+import { fromPaise, planLoan } from '../src/finance/engine.ts'
 import type { App } from './http.ts'
 import { Books } from './books.ts'
 import { Commands } from './commands.ts'
@@ -97,6 +98,29 @@ export function seedDemo(app: App): void {
     pay(deva, papers, end, 25_000, interest(papers, end))
     on(end, 18)
     cmd.closeAccount(op, papers, { confirmAllDuesSettled: true, note: 'Demo settlement' })
+
+    // Loans given and collected the simple way, as on the collection screen.
+    const person = (name: string, fatherName: string, phone: string, date: string) => {
+      on(date, 9)
+      return cmd.createCustomer(op, { id: id('cus'), name, fatherName, phone, notes: 'Invented demo record' }).id
+    }
+    const loan = (customerId: string, date: string, o: { principal: number; percent: string; per: 'loan' | 'period'; frequency: 'weekly' | 'monthly'; count: number; financeType?: string }, paid: string[]) => {
+      on(date, 10)
+      const firstDueDate = o.frequency === 'weekly' ? addDays(date, 7) : addMonths(date, 1)
+      const plan = planLoan({ ...o, principal: o.principal * 100, firstDueDate })
+      const loanId = id('acc')
+      const financeType = o.financeType ?? 'free_hand'
+      cmd.giveLoan(op, {
+        id: loanId, customerId, ...o, financeType, principal: String(o.principal), startDate: date, firstDueDate, method: 'cash', expectedTotal: fromPaise(plan.total),
+        collateral: financeType === 'free_hand' ? null : { id: id('col'), description: `Demo ${financeType} item`, photos: [PHOTO] },
+      })
+      paid.forEach((day, i) => { const l = plan.lines[i]!; pay(customerId, loanId, day, l.principal / 100, l.interest / 100) })
+    }
+    const weeks = (from: number, n: number) => Array.from({ length: n }, (_, i) => ago(from - 7 * (i + 1)))
+    loan(person('Ganesh Demo', 'Mahadev Demo', '90000 10005', ago(28)), ago(28), { principal: 10_000, percent: '2', per: 'period', frequency: 'weekly', count: 10 }, weeks(28, 3))
+    loan(person('Harish Demo', 'Nagaraj Demo', '', ago(35)), ago(35), { principal: 5000, percent: '10', per: 'loan', frequency: 'weekly', count: 10 }, weeks(35, 3))
+    loan(person('Indira Demo', 'Basappa Demo', '90000 10007', ago(75)), ago(75), { principal: 24_000, percent: '2', per: 'period', frequency: 'monthly', count: 12, financeType: 'gold' }, [addMonths(ago(75), 1), addMonths(ago(75), 2)])
+    loan(person('Jaya Demo', 'Kariyappa Demo', '90000 10008', ago(21)), ago(21), { principal: 8000, percent: '1', per: 'period', frequency: 'weekly', count: 8 }, [...weeks(21, 2), today])
 
     for (const [d, amount, category] of [[95, '1500', 'rent'], [64, '1500', 'rent'], [33, '1500', 'rent'], [12, '450', 'travel'], [5, '320', 'supplies'], [2, '1500', 'rent']] as const) {
       on(ago(d), 12)

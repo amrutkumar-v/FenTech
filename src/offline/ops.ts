@@ -1,6 +1,6 @@
 import { getApi } from '@/api/provider'
 import type {
-  CreateAccountInput, CreateCustomerInput, CreateExpenseInput, CreateTransactionInput, FollowUpInput, RecordCashCountInput,
+  CreateAccountInput, CreateCustomerInput, CreateExpenseInput, CreateTransactionInput, FollowUpInput, GiveLoanInput, RecordCashCountInput,
   SetOpeningCashInput, UpdateCustomerInput,
 } from '@/api/contracts'
 import type { CashbookDay, Customer, DueItem, Expense, FinanceAccount, OutboxOpKind, Transaction } from '@/domain/types'
@@ -11,6 +11,7 @@ export interface OpTypes {
   create_customer: { input: CreateCustomerInput; result: Customer }
   update_customer: { input: UpdateCustomerInput & { customerId: string }; result: Customer }
   create_account: { input: CreateAccountInput; result: FinanceAccount }
+  give_loan: { input: GiveLoanInput; result: FinanceAccount }
   create_transaction: { input: CreateTransactionInput; result: Transaction }
   create_expense: { input: CreateExpenseInput; result: Expense }
   record_cash_count: { input: RecordCashCountInput & { date: string }; result: CashbookDay }
@@ -22,6 +23,7 @@ const senders: { [K in OutboxOpKind]: (input: OpTypes[K]['input']) => Promise<Op
   create_customer: (i) => getApi().createCustomer(i),
   update_customer: ({ customerId, ...i }) => getApi().updateCustomer(customerId, i),
   create_account: (i) => getApi().createAccount(i),
+  give_loan: (i) => getApi().giveLoan(i),
   create_transaction: (i) => getApi().createTransaction(i),
   create_expense: (i) => getApi().createExpense(i),
   record_cash_count: ({ date, ...i }) => getApi().recordCashCount(date, i),

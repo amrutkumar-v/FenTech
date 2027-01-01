@@ -24,6 +24,16 @@ The system runs on one Windows computer in your office. It keeps the records on 
 
 In the program folder, type `cmd` in the address bar, press Enter, then type `npm run demo`. This opens a practice version with invented customers, kept apart from your records. The sign-in details are in the [README](../README.md). Close the real system first.
 
+## The two sides
+
+**Collection** opens first and is for the round. **Dashboard** is for looking at the totals, the cashbook and the reports. Switch with the two buttons at the top of the menu, or at the bottom of the screen on a phone.
+
+1. **New account**: take a photo if you like, write the name and the father's or guardian's name, press *Create account*.
+2. **Give money**: write the amount, choose gold, papers or free hand, weekly or monthly, how many times, and the interest. The box shows how much to collect each time and how much comes back in all. Gold and papers need a short description and a photo.
+3. **Collect money**: the list shows who has to pay today and who is late. Press *Collect money*, check the amount, press *Save payment*. The list, the account and the dashboard change at once.
+
+If someone pays less or more than the instalment, write the amount you really received. The rest stays on the list.
+
 ## Kannada or English
 
 Press **ಕನ್ನಡ** at the top of any page, or on the sign-in page. The whole app changes at once and stays that way on this device; **English** changes it back. Names, notes and other texts you type stay as you typed them. Printed receipts and reports follow the chosen language; Excel and CSV files are always in English.
@@ -42,7 +52,7 @@ Press **ಕನ್ನಡ** at the top of any page, or on the sign-in page. The wh
 
 | When | What |
 | --- | --- |
-| Each payment | Record it at once and give the receipt |
+| Each payment | Press *Collect money* at once; the receipt is there if it is wanted |
 | Evening | Cashbook, *Count cash* |
 | Weekly | *Settings*, *Backup and data check*. The last backup is recent and the data check passes |
 | Monthly | Test the newest backup and keep a copy outside the building |

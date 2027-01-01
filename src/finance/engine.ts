@@ -411,6 +411,75 @@ export function generateSchedule(input: {
   }))
 }
 
+export interface LoanPlanInput {
+  principal: Paise
+  /** As agreed, such as "2" or "1.5". "0" for no interest. */
+  percent: string
+  /** The percentage counts once for the whole loan, or again for every week or month. */
+  per: 'loan' | 'period'
+  frequency: RepaymentFrequency
+  count: number
+  firstDueDate: string
+}
+
+/**
+ * A loan paid back in equal instalments (rule 14 in docs/BUSINESS-VALIDATION.md).
+ * The interest is fixed when the money is given. Instalments are whole rupees;
+ * the last one takes the rest, so the total is always exact.
+ */
+export function planLoan(p: LoanPlanInput): { interest: Paise; total: Paise; lines: ScheduleLine[] } {
+  if (!Number.isInteger(p.count) || p.count < 1) throw new Error('At least one instalment is needed.')
+  const times = p.per === 'period' ? p.count : 1
+  const interest = roundOnce(new D(p.principal).div(100).times(p.percent).div(100).times(times), 'nearest_paisa')
+  const total = p.principal + interest
+  const share = Math.floor(total / p.count / 100) * 100
+  if (share === 0) throw new Error('Too many instalments for this amount.')
+  const unit = ({ daily: 'per_day', weekly: 'per_week', monthly: 'per_month' } as const)[p.frequency]
+  const interestUpTo = (paid: Paise) => new D(interest).times(paid).div(total).floor().toNumber()
+  const lines = Array.from({ length: p.count }, (_, i) => {
+    const amount = i === p.count - 1 ? total - share * (p.count - 1) : share
+    const part = interestUpTo(share * i + amount) - interestUpTo(share * i)
+    return { dueDate: periodBoundary(p.firstDueDate, unit, i), principal: amount - part, interest: part, other: 0 }
+  })
+  return { interest, total, lines }
+}
+
+/**
+ * What is still open on each instalment, oldest first. Counted back from the
+ * balance, so it always adds up to exactly what is owed. Anything owed beyond
+ * the schedule comes first.
+ */
+export function openParts(lines: Components[], owed: Components): Components[] {
+  const left = { ...owed }
+  const parts = [...lines].reverse().map((l) => {
+    const open = { ...ZERO }
+    for (const c of ['principal', 'interest', 'other'] as const) {
+      open[c] = Math.min(l[c], left[c])
+      left[c] -= open[c]
+    }
+    return open
+  }).reverse()
+  return [left, ...parts].filter((l) => l.principal + l.interest + l.other > 0)
+}
+
+/**
+ * Split a payment over the open instalments: oldest first and, within one,
+ * interest before other dues before principal (rule 15). Null when it is more
+ * than everything that is owed.
+ */
+export function splitPayment(amount: Paise, open: Components[]): Components | null {
+  const out = { ...ZERO }
+  let left = amount
+  for (const l of open) {
+    for (const c of ['interest', 'other', 'principal'] as const) {
+      const use = Math.min(left, l[c])
+      out[c] += use
+      left -= use
+    }
+  }
+  return left === 0 ? out : null
+}
+
 export interface MatchedLine<T extends ScheduleLine> {
   line: T
   expected: Paise

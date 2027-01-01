@@ -16,14 +16,17 @@ export const TYPE_LABEL: Record<FinanceType, string> = {
 
 /* Database rows */
 
+/** Stored when no number was given: the column may not be empty. Never shown. */
+export const NO_PHONE = '-'
+
 export interface CustomerRow {
-  id: string; name: string; phone: string; phone_digits: string; address: string | null; notes: string | null
+  id: string; name: string; father_name: string | null; phone: string; phone_digits: string; address: string | null; notes: string | null
   photo_id: string | null; status: 'active' | 'inactive'; created_at: string; updated_at: string
 }
 export interface AccountRow {
   id: string; customer_id: string; finance_type: FinanceType; collateral_backed: number; agreed_principal: number
   start_date: string; status: 'active' | 'closed' | 'cancelled'; closed_at: string | null; notes: string | null
-  created_at: string; updated_at: string; customer_name: string; customer_phone: string
+  created_at: string; updated_at: string; customer_name: string; customer_phone: string; father_name: string | null; photo_id: string | null
 }
 export interface AgreementRow {
   id: string; account_id: string; version_no: number; effective_from: string; principal: number
@@ -308,7 +311,7 @@ export class Books {
   accountRows(s: Scope = {}): AccountRow[] {
     const { sql, params } = this.scope(s)
     return this.db.all<AccountRow>(
-      `SELECT a.*, c.name customer_name, c.phone customer_phone FROM accounts a JOIN customers c ON c.id = a.customer_id
+      `SELECT a.*, c.name customer_name, CASE c.phone WHEN '${NO_PHONE}' THEN '' ELSE c.phone END customer_phone, c.father_name, c.photo_id FROM accounts a JOIN customers c ON c.id = a.customer_id
        WHERE ${sql} ORDER BY a.created_at DESC, a.rowid DESC`, ...params,
     )
   }
@@ -370,7 +373,7 @@ export class Books {
 
   toCustomer(r: CustomerRow): Customer {
     return {
-      id: r.id, name: r.name, phone: r.phone, ...opt('photo', this.photo(r.photo_id)), ...opt('address', r.address),
+      id: r.id, name: r.name, ...opt('fatherName', r.father_name), phone: r.phone === NO_PHONE ? '' : r.phone, ...opt('photo', this.photo(r.photo_id)), ...opt('address', r.address),
       ...opt('notes', r.notes), status: r.status, createdAt: r.created_at, updatedAt: r.updated_at, syncState: 'synced',
     }
   }
@@ -378,7 +381,7 @@ export class Books {
   customerRow(id: string): CustomerRow {
     const row = this.db.get<CustomerRow>('SELECT * FROM customers WHERE id = ?', id)
     if (!row) throw notFound('Customer')
-    return row
+    return row.phone === NO_PHONE ? { ...row, phone: '' } : row
   }
 
   summarise(rows: CustomerRow[]): CustomerSummary[] {

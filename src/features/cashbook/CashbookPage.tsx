@@ -147,7 +147,7 @@ export default function CashbookPage() {
   const expenses = useQuery({ queryKey: ['expenses', date], queryFn: () => getApi().listExpenses({ range: { from: date, to: date }, pageSize: 500 }), placeholderData: (p) => p })
   const day = query.data
   return (
-    <ReportPage title="Cashbook" about={formatDate(date)} back={{ to: '/', label: 'Dashboard' }}
+    <ReportPage title="Cashbook" about={formatDate(date)} back={{ to: '/dashboard', label: 'Dashboard' }}
       sheets={day && expenses.data && [daySheet(day), toSheet('Expenses', expenseColumns(), expenses.data.items)]}
       filters={
         <div className="no-print mb-4 flex flex-wrap items-end gap-3">

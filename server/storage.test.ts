@@ -134,6 +134,7 @@ describe('storage guards', () => {
     const before = JSON.stringify(k.app.db.all('SELECT * FROM transactions'))
     k.app.db.run('DROP TABLE owner_approvals')
     k.app.db.run('DROP TABLE seals')
+    k.app.db.run('ALTER TABLE customers DROP COLUMN father_name')
     k.app.db.run('PRAGMA user_version = 1')
     k.app.db.close()
 
@@ -142,7 +143,7 @@ describe('storage guards', () => {
     expect(isApproved(next.app.db)).toBe(false)
     expect(next.app.reports.integrity().ok).toBe(true)
     next.app.db.close()
-    expect(readdirSync(dir).filter((f) => f.startsWith('v1.sqlite.before-v3-'))).toHaveLength(1)
+    expect(readdirSync(dir).filter((f) => f.startsWith('v1.sqlite.before-v4-'))).toHaveLength(1)
   })
 
   it('allows one server per database, and a killed one leaves no lock behind', async () => {

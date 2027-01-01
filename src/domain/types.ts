@@ -151,6 +151,8 @@ export interface PhotoRef {
 export interface Customer {
   id: string
   name: string
+  /** Father or guardian. Tells two people with the same name apart. */
+  fatherName?: string
   phone: string
   photo?: PhotoRef
   address?: string
@@ -404,6 +406,39 @@ export interface IntegrityReport {
 /* Aggregates / report DTOs                                            */
 /* ------------------------------------------------------------------ */
 
+/** One loan on the collection screen. */
+export interface CollectionRow {
+  accountId: string
+  customerId: string
+  customerName: string
+  customerPhone: string
+  fatherName?: string
+  photo?: PhotoRef
+  financeType: FinanceType
+  frequency: RepaymentFrequency
+  outstanding: OutstandingBreakdown
+  receivedTotal: Money
+  /** Unpaid instalments up to and including today. */
+  dueNow: Money
+  overdueDays: number
+  paidToday: Money
+  next: { scheduleItemId: string; dueDate: ISODate; amount: Money; followUpDone: boolean; followUpNote?: string } | null
+  paidCount: number
+  count: number
+  lastDueDate: ISODate | null
+  /** The instalments say how a payment is split, so only the amount has to be entered. */
+  simple: boolean
+  /** Still open, oldest first. */
+  open: { principal: Money; interest: Money; other: Money }[]
+}
+
+export interface CollectionList {
+  today: ISODate
+  /** Less corrections made today. */
+  collectedToday: Money
+  rows: CollectionRow[]
+}
+
 export interface AccountSummary extends FinanceAccount {
   customerName: string
   customerPhone: string
@@ -576,6 +611,7 @@ export type OutboxOpKind =
   | 'create_customer'
   | 'update_customer'
   | 'create_account'
+  | 'give_loan'
   | 'create_transaction'
   | 'create_expense'
   | 'record_cash_count'

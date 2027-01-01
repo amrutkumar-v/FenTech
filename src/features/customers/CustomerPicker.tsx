@@ -28,7 +28,7 @@ export function CustomerPicker({ onPick, error }: { onPick: (c: CustomerSummary)
               {data.items.map((c) => (
                 <li key={c.id}>
                   <button type="button" onClick={() => onPick(c)} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 py-2 text-left hover:bg-surface-hover">
-                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{c.name}</span><span className="num text-xs text-text-muted">{c.phone} · {plural(c.activeAccountCount, 'open account')}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-medium">{c.name}</span><span className="num text-xs text-text-muted">{c.fatherName && <><span translate="no">{c.fatherName}</span> · </>}{c.phone && `${c.phone} · `}{plural(c.activeAccountCount, 'open account')}</span></span>
                     <span className="num shrink-0 text-sm">{formatINR(c.totalOutstanding.total)}</span>
                   </button>
                 </li>
